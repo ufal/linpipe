@@ -19,8 +19,8 @@ namespace linpipe {
 
 class ModelHub {
  public:
-  explicit ModelHub(std::string models_json_url = {})
-      : asset_downloader_(models_json_url.empty() ? std::string(default_models_json_url_) : std::move(models_json_url), std::string(family_)) {}
+  explicit ModelHub(std::string_view models_json_url = {})
+      : asset_downloader_(models_json_url.empty() ? default_models_json_url_ : models_json_url, family_) {}
 
   std::unique_ptr<Model> get_model(std::string_view name);
   std::filesystem::path locate_model(std::string_view name);
