@@ -13,6 +13,7 @@
 #include "lib/doctest/doctest.h"
 #include "models/asset_downloader.h"
 #include "models/test_models/test_model.h"
+#include "utils/json_utils.h"
 #include "utils/test_utils.h"
 
 namespace linpipe {
@@ -83,7 +84,7 @@ TEST_CASE("AssetDownloader downloads and verifies a model" * doctest::may_fail(t
   auto model_json = read_file(model_dir / "model.json");
   Json damaged_json = Json::parse(model_json);
   for (auto& file : damaged_json["files"])
-    if (file["name"] == TestModel::README_FILE)
+    if (json_get<const std::string&>(file, "name") == TestModel::README_FILE)
       file["sha256"] = std::string(64, '0');
   std::ofstream(model_dir / "model.json", std::ios::binary) << damaged_json.dump();
   std::filesystem::remove(model_dir / TestModel::README_FILE);
