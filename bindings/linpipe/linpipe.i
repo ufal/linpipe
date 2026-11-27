@@ -31,6 +31,8 @@ using namespace linpipe;
 
 // All C++ exceptions are converted to LinPipeError in the target language.
 %{
+#include "utils/demangled_class_name.h"
+
 static std::string linpipe_error_message() {
   try {
     throw;
@@ -38,7 +40,7 @@ static std::string linpipe_error_message() {
     return fmt::format("{} at {}:{} in {}", error.what(), error.location().file_name(), error.location().line(),
                        error.location().function_name());
   } catch (const std::exception& error) {
-    return error.what();
+    return fmt::format("{}: {}", demangled_class_name(typeid(error)), error.what());
   } catch (...) {
     return "unknown exception";
   }
