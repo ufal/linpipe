@@ -94,4 +94,23 @@ TEST_CASE("AssetDownloader downloads and verifies a model" * doctest::may_fail(t
   CHECK(!std::filesystem::exists(model_dir / TestModel::README_FILE));
 }
 
+TEST_CASE("AssetDownloader local uses only the given directory" * doctest::may_fail(true)) {
+  LoggingLevelGuard logging(LoggingLevel::LEVEL_FATAL);
+  TempDir dir("linpipe_asset_downloader_test");
+
+  AssetDownloader downloader(AssetDownloader::Local{}, dir.path(), "model");
+  auto model_dir = dir.path() / TestModel::MODEL_NAME;
+  CHECK(downloader.cache_dir() == dir.path());
+  CHECK(downloader.offline_mode());
+
+  // A missing asset is not downloaded.
+  CHECK(!downloader.get_downloaded_asset(TestModel::MODEL_NAME));
+  CHECK_THROWS_WITH_AS(downloader.get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
+
+  // A present asset is found.
+  copy_test_model(dir.path());
+  CHECK(downloader.get_downloaded_asset(TestModel::MODEL_NAME) == model_dir);
+  CHECK(downloader.get_asset(TestModel::MODEL_NAME) == model_dir);
+}
+
 } // namespace linpipe
