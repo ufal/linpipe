@@ -11,7 +11,7 @@
 #include <sstream>
 
 #include "lib/doctest/doctest.h"
-#include "utils/asset_downloader.h"
+#include "models/asset_downloader.h"
 #include "utils/test_utils.h"
 
 namespace linpipe {

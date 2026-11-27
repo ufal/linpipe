@@ -12,8 +12,8 @@
 #include "common.h"
 #include "core/selector.h"
 #include "lib/json/json.h"
+#include "models/asset_downloader.h"
 #include "models/model.h"
-#include "utils/asset_downloader.h"
 
 namespace linpipe {
 

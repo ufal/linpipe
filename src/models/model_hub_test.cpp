@@ -9,7 +9,7 @@
 
 #include "lib/doctest/doctest.h"
 #include "models/model_hub.h"
-#include "models/test_model.h"
+#include "models/test_models/test_model.h"
 #include "utils/test_utils.h"
 
 namespace linpipe {

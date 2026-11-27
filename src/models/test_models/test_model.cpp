@@ -9,7 +9,7 @@
 
 #include <iterator>
 
-#include "models/test_model.h"
+#include "models/test_models/test_model.h"
 #include "utils/streams.h"
 
 namespace linpipe {
