@@ -14,6 +14,7 @@
 #include "lib/json/json.h"
 #include "models/asset_downloader.h"
 #include "models/model.h"
+#include "utils/demangled_class_name.h"
 
 namespace linpipe {
 
@@ -23,6 +24,8 @@ class ModelHub {
       : asset_downloader_(models_json_url.empty() ? default_models_json_url_ : models_json_url, family_) {}
 
   std::unique_ptr<Model> get_model(std::string_view name);
+  template<std::derived_from<Model> T>
+  std::unique_ptr<T> get_model(std::string_view name);
 
  private:
   static bool matches_selector(std::string_view model_name, const Json& entry, const Selector& selector);
@@ -33,5 +36,13 @@ class ModelHub {
 
   AssetDownloader asset_downloader_;
 };
+
+template<std::derived_from<Model> T>
+std::unique_ptr<T> ModelHub::get_model(std::string_view name) {
+  auto model = get_model(name);
+  if (!dynamic_cast<T*>(model.get()))
+    throw LinPipeError("Model {} is not a '{}'", name, demangled_class_name(typeid(T)));
+  return std::unique_ptr<T>(static_cast<T*>(model.release()));
+}
 
 } // namespace linpipe
