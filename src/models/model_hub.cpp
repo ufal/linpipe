@@ -74,7 +74,7 @@ std::filesystem::path ModelHub::locate_model(std::string_view name) {
     throw LinPipeError{"No model matches {}", name};
 
   if (*best_name != name)
-    LOG(INFO, "Resolved model {} to {}", name, *best_name);
+    LOG(TRACE, "Resolved model {} to {}", name, *best_name);
 
   if (auto model_dir = asset_downloader_.get_downloaded_asset(*best_name))
     return *model_dir;
