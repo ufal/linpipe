@@ -21,31 +21,31 @@ namespace linpipe {
 TEST_CASE("create_model creates a model with assets from its dir and config") {
   LoggingLevelGuard logging(LoggingLevel::LEVEL_FATAL);
   TempDir dir("linpipe_model_factory_test");
-  auto model_dir = dir.path() / TEST_MODEL;
+  auto model_dir = dir.path() / TestModel::MODEL_NAME;
   std::filesystem::create_directory(model_dir);
   {
-    std::ofstream file(model_dir / "test_model.txt", std::ios::binary);
-    file << TEST_MODEL_TXT_CONTENT;
+    std::ofstream file(model_dir / TestModel::DATA_FILE, std::ios::binary);
+    file << TestModel::DATA_CONTENT;
   }
 
   Json config = {{"key", "value"}};
-  auto model = create_model("TestModel", model_dir, std::move(config), {}, TEST_MODEL);
+  auto model = create_model("TestModel", model_dir, std::move(config), {}, TestModel::MODEL_NAME);
   auto* test_model = dynamic_cast<TestModel*>(model.get());
   REQUIRE(test_model);
   CHECK(test_model->dir() == model_dir);
   CHECK(json_get<const std::string&>(test_model->config(), "key") == "value");
-  CHECK(test_model->content() == TEST_MODEL_TXT_CONTENT);
+  CHECK(test_model->content() == TestModel::DATA_CONTENT);
   CHECK(test_model->requirements().empty());
 }
 
 TEST_CASE("create_model passes the requirement directories to the model") {
   LoggingLevelGuard logging(LoggingLevel::LEVEL_FATAL);
   TempDir dir("linpipe_model_factory_test");
-  auto model_dir = dir.path() / TEST_MODEL;
+  auto model_dir = dir.path() / TestModel::MODEL_NAME;
   std::filesystem::create_directory(model_dir);
   {
-    std::ofstream file(model_dir / "test_model.txt", std::ios::binary);
-    file << TEST_MODEL_TXT_CONTENT;
+    std::ofstream file(model_dir / TestModel::DATA_FILE, std::ios::binary);
+    file << TestModel::DATA_CONTENT;
   }
 
   auto model = create_model("TestModel", model_dir, {}, {{"some_lib", dir.path() / "some_lib"}});

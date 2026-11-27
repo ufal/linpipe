@@ -19,6 +19,14 @@ namespace linpipe {
 
 class TestModel : public Model {
  public:
+  static constexpr std::string_view MODEL_NAME = "test_model-en-261005";
+  static constexpr std::string_view DATA_FILE = "test_model.txt";
+  static constexpr std::string_view DATA_CONTENT = "This is a test model for LinPipe.\n";
+  static constexpr std::string_view README_FILE = "README.md";
+  static constexpr std::string_view README_CONTENT = "# LinPipe Test Model\n\nThis is a test model for LinPipe.\n";
+  static constexpr std::string_view TEST_MODELS_JSON_URL =
+      "https://raw.githubusercontent.com/ufal/linpipe/master/tests/test_model_repo/models.json";
+
   TestModel(const std::filesystem::path& dir, Json config, ModelRequirements requirements = {});
 
   const std::string& content() const { return content_; }
