@@ -11,8 +11,8 @@
 
 #include "lib/doctest/doctest.h"
 #include "models/model_factory.h"
-#include "models/test_model.h"
-#include "models/test_model_wo_assets.h"
+#include "models/test_models/test_model.h"
+#include "models/test_models/test_model_wo_assets.h"
 #include "utils/json_utils.h"
 #include "utils/test_utils.h"
 

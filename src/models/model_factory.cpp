@@ -13,8 +13,8 @@
 #include "models/model_factory.h"
 
 // Individual models includes
-#include "models/test_model.h"
-#include "models/test_model_wo_assets.h"
+#include "models/test_models/test_model.h"
+#include "models/test_models/test_model_wo_assets.h"
 
 namespace linpipe {
 

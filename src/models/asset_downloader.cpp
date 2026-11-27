@@ -11,7 +11,7 @@
 
 #include "lib/download.h"
 #include "lib/sha256.h"
-#include "utils/asset_downloader.h"
+#include "models/asset_downloader.h"
 #include "utils/env_utf8.h"
 #include "utils/file_lock.h"
 #include "utils/json_utils.h"

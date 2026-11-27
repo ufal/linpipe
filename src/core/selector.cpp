@@ -8,7 +8,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "core/selector.h"
-#include "utils/languages.h"
+#include "models/languages.h"
 #include "utils/str_icase.h"
 #include "utils/string_pair_parser.h"
 

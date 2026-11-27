@@ -7,10 +7,12 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-LINPIPE_OBJECTS += models/model_hub
+LINPIPE_OBJECTS += models/asset_downloader
+LINPIPE_OBJECTS += models/languages
 LINPIPE_OBJECTS += models/model_factory
-LINPIPE_OBJECTS += models/test_model
-LINPIPE_OBJECTS += models/test_model_wo_assets
+LINPIPE_OBJECTS += models/model_hub
 
-LINPIPE_TESTS += models/model_hub_test
+LINPIPE_TESTS += models/asset_downloader_test
+LINPIPE_TESTS += models/languages_test
 LINPIPE_TESTS += models/model_factory_test
+LINPIPE_TESTS += models/model_hub_test
