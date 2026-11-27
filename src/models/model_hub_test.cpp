@@ -20,8 +20,8 @@ TEST_CASE("ModelHub locates and loads models" * doctest::may_fail(true)) {
   EnvGuard models_dir("LINPIPE_MODELS_DIR", dir.path());
   EnvGuard offline("LINPIPE_OFFLINE", nullptr);
 
-  ModelHub hub(TEST_MODELS_JSON_URL);
-  auto model_dir = dir.path() / TEST_MODEL;
+  ModelHub hub(TestModel::TEST_MODELS_JSON_URL);
+  auto model_dir = dir.path() / TestModel::MODEL_NAME;
 
   // Unmatched selectors need only the model index. Every selector must match: the name
   // as a case-insensitive prefix, languages and operations as any element of their lists.
@@ -34,14 +34,14 @@ TEST_CASE("ModelHub locates and loads models" * doctest::may_fail(true)) {
   {
     // An offline hub sees the index, but cannot download the model.
     EnvGuard offline("LINPIPE_OFFLINE", "1");
-    CHECK_THROWS_WITH_AS(ModelHub(TEST_MODELS_JSON_URL).locate_model("test_model"), doctest::Contains("offline"), LinPipeError);
+    CHECK_THROWS_WITH_AS(ModelHub(TestModel::TEST_MODELS_JSON_URL).locate_model("test_model"), doctest::Contains("offline"), LinPipeError);
   }
 
   // The single download, by the verbatim model name.
-  CHECK(hub.locate_model(TEST_MODEL) == model_dir);
+  CHECK(hub.locate_model(TestModel::MODEL_NAME) == model_dir);
 
   // Already downloaded: the verbatim name, and selectors with a name prefix, languages, and operations.
-  CHECK(hub.locate_model(TEST_MODEL) == model_dir);
+  CHECK(hub.locate_model(TestModel::MODEL_NAME) == model_dir);
   for (const auto* name : {"test", "test_model", "name=test_model", "language=en", "operation=test_operation",
                            "test_model:language=en", "language=en:operation=test_operation",
                            "name=test:language=en:operation=test_operation"})
@@ -54,7 +54,7 @@ TEST_CASE("ModelHub locates and loads models" * doctest::may_fail(true)) {
   {
     // An offline hub finds the downloaded model through selectors too.
     EnvGuard offline("LINPIPE_OFFLINE", "1");
-    CHECK(ModelHub(TEST_MODELS_JSON_URL).locate_model("test_model:language=en") == model_dir);
+    CHECK(ModelHub(TestModel::TEST_MODELS_JSON_URL).locate_model("test_model:language=en") == model_dir);
   }
 
   // Loading the model reads its files.
@@ -62,7 +62,7 @@ TEST_CASE("ModelHub locates and loads models" * doctest::may_fail(true)) {
   auto* test_model = dynamic_cast<TestModel*>(model.get());
   REQUIRE(test_model);
   CHECK(test_model->dir() == model_dir);
-  CHECK(test_model->content() == TEST_MODEL_TXT_CONTENT);
+  CHECK(test_model->content() == TestModel::DATA_CONTENT);
 }
 
 } // namespace linpipe

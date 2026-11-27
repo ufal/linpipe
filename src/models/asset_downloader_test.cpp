@@ -12,6 +12,7 @@
 
 #include "lib/doctest/doctest.h"
 #include "models/asset_downloader.h"
+#include "models/test_models/test_model.h"
 #include "utils/test_utils.h"
 
 namespace linpipe {
@@ -33,13 +34,13 @@ TEST_CASE("AssetDownloader cache_dir") {
 
   SUBCASE("LINPIPE_MODELS_DIR") {
     EnvGuard models_dir("LINPIPE_MODELS_DIR", dir.path());
-    CHECK(AssetDownloader(TEST_MODELS_JSON_URL, "model").cache_dir() == dir.path());
+    CHECK(AssetDownloader(TestModel::TEST_MODELS_JSON_URL, "model").cache_dir() == dir.path());
   }
 
   SUBCASE("LINPIPE_CACHE_DIR") {
     EnvGuard models_dir("LINPIPE_MODELS_DIR", nullptr);
     EnvGuard cache_dir("LINPIPE_CACHE_DIR", dir.path());
-    CHECK(AssetDownloader(TEST_MODELS_JSON_URL, "model").cache_dir() == dir.path() / "models");
+    CHECK(AssetDownloader(TestModel::TEST_MODELS_JSON_URL, "model").cache_dir() == dir.path() / "models");
   }
 }
 
@@ -49,45 +50,45 @@ TEST_CASE("AssetDownloader downloads and verifies a model" * doctest::may_fail(t
   EnvGuard models_dir("LINPIPE_MODELS_DIR", dir.path());
   EnvGuard offline("LINPIPE_OFFLINE", nullptr);
 
-  AssetDownloader downloader(TEST_MODELS_JSON_URL, "model");
-  auto model_dir = dir.path() / TEST_MODEL;
+  AssetDownloader downloader(TestModel::TEST_MODELS_JSON_URL, "model");
+  auto model_dir = dir.path() / TestModel::MODEL_NAME;
 
   // Download only the model index.
-  CHECK(downloader.assets_json()["entries"].contains(TEST_MODEL));
-  CHECK(!downloader.get_downloaded_asset(TEST_MODEL));
+  CHECK(downloader.assets_json()["entries"].contains(TestModel::MODEL_NAME));
+  CHECK(!downloader.get_downloaded_asset(TestModel::MODEL_NAME));
 
   {
     // An offline downloader sees the index, but cannot download the model.
     EnvGuard offline("LINPIPE_OFFLINE", "1");
-    AssetDownloader offline_downloader(TEST_MODELS_JSON_URL, "model");
-    CHECK(offline_downloader.assets_json()["entries"].contains(TEST_MODEL));
-    CHECK_THROWS_WITH_AS(offline_downloader.get_asset(TEST_MODEL), doctest::Contains("offline"), LinPipeError);
+    AssetDownloader offline_downloader(TestModel::TEST_MODELS_JSON_URL, "model");
+    CHECK(offline_downloader.assets_json()["entries"].contains(TestModel::MODEL_NAME));
+    CHECK_THROWS_WITH_AS(offline_downloader.get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
   }
 
   // Download the model.
-  REQUIRE(downloader.get_asset(TEST_MODEL) == model_dir);
-  CHECK(read_file(model_dir / "README.md") == TEST_README_CONTENT);
-  CHECK(read_file(model_dir / "test_model.txt") == TEST_MODEL_TXT_CONTENT);
-  CHECK(downloader.get_downloaded_asset(TEST_MODEL) == model_dir);
+  REQUIRE(downloader.get_asset(TestModel::MODEL_NAME) == model_dir);
+  CHECK(read_file(model_dir / TestModel::README_FILE) == TestModel::README_CONTENT);
+  CHECK(read_file(model_dir / TestModel::DATA_FILE) == TestModel::DATA_CONTENT);
+  CHECK(downloader.get_downloaded_asset(TestModel::MODEL_NAME) == model_dir);
 
   // An appended character is detected by the size check.
-  std::ofstream(model_dir / "README.md", std::ios::binary | std::ios::app) << '!';
-  CHECK(!downloader.get_downloaded_asset(TEST_MODEL));
+  std::ofstream(model_dir / TestModel::README_FILE, std::ios::binary | std::ios::app) << '!';
+  CHECK(!downloader.get_downloaded_asset(TestModel::MODEL_NAME));
   {
     EnvGuard offline("LINPIPE_OFFLINE", "1");
-    CHECK_THROWS_WITH_AS(AssetDownloader(TEST_MODELS_JSON_URL, "model").get_asset(TEST_MODEL), doctest::Contains("offline"), LinPipeError);
+    CHECK_THROWS_WITH_AS(AssetDownloader(TestModel::TEST_MODELS_JSON_URL, "model").get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
   }
 
   // With a wrong SHA-256 in model.json, the re-download of a missing README.md fails.
   auto model_json = read_file(model_dir / "model.json");
   Json damaged_json = Json::parse(model_json);
   for (auto& file : damaged_json["files"])
-    if (file["name"] == "README.md")
+    if (file["name"] == TestModel::README_FILE)
       file["sha256"] = std::string(64, '0');
   std::ofstream(model_dir / "model.json", std::ios::binary) << damaged_json.dump();
-  std::filesystem::remove(model_dir / "README.md");
-  CHECK_THROWS_WITH_AS(downloader.get_asset(TEST_MODEL), doctest::Contains("SHA-256"), LinPipeError);
-  CHECK(!std::filesystem::exists(model_dir / "README.md"));
+  std::filesystem::remove(model_dir / TestModel::README_FILE);
+  CHECK_THROWS_WITH_AS(downloader.get_asset(TestModel::MODEL_NAME), doctest::Contains("SHA-256"), LinPipeError);
+  CHECK(!std::filesystem::exists(model_dir / TestModel::README_FILE));
 }
 
 } // namespace linpipe
