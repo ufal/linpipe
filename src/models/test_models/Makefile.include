@@ -8,4 +8,4 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 LINPIPE_OBJECTS += models/test_models/test_model
-LINPIPE_OBJECTS += models/test_models/test_model_wo_assets
+LINPIPE_OBJECTS += models/test_models/test_model_no_assets

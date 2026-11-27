@@ -14,7 +14,7 @@
 
 // Individual models includes
 #include "models/test_models/test_model.h"
-#include "models/test_models/test_model_wo_assets.h"
+#include "models/test_models/test_model_no_assets.h"
 
 namespace linpipe {
 
@@ -31,7 +31,7 @@ std::unique_ptr<Model> make(const std::filesystem::path& dir, Json&& config, Mod
 const std::unordered_map<std::string_view, Factory>& factories() {
   static const std::unordered_map<std::string_view, Factory> factories = {
     {"TestModel", make<TestModel>},
-    {"TestModelWOAssets", make<TestModelWOAssets>},
+    {"TestModelNoAssets", make<TestModelNoAssets>},
   };
   return factories;
 }
