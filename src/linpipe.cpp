@@ -7,6 +7,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+#include "utils/demangled_class_name.h"
 #include "version/version.h"
 
 using namespace linpipe;
@@ -53,7 +54,7 @@ int main(int argc, char* argv[]) {
         error.what(), error.location().file_name(), error.location().line(), error.location().function_name());
     return 1;
   } catch (const std::exception& error) {
-    LOG(FATAL, "An unhandled exception occured, terminating: {}: {}", typeid(error).name(), error.what());
+    LOG(FATAL, "An unhandled exception occured, terminating: {}: {}", demangled_class_name(typeid(error)), error.what());
     return 1;
   } catch (...) {
     LOG(FATAL, "An unhandled exception occured, terminating.");
