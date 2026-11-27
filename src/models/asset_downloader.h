@@ -18,8 +18,7 @@ namespace linpipe {
 
 class AssetDownloader {
  public:
-  AssetDownloader(std::string assets_json_url, std::string family)
-      : assets_json_url_(std::move(assets_json_url)), family_(std::move(family)) {}
+  AssetDownloader(std::string_view assets_json_url, std::string_view family) : assets_json_url_(assets_json_url), family_(family) {}
 
   // Lazy accessors
   const Json& assets_json();
