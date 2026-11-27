@@ -12,7 +12,6 @@
 #include "models/model_factory.h"
 #include "models/model_hub.h"
 #include "utils/json_utils.h"
-#include "utils/path_utf8.h"
 
 namespace linpipe {
 
@@ -29,21 +28,6 @@ bool any_element_matches(const Json& entry, std::string_view key, const Selector
 } // namespace
 
 std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
-  auto model_dir = locate_model(name);
-  auto model_name = path_to_utf8(model_dir.filename());
-
-  Json config = json_parse_path(model_dir / "model.json");
-  auto model_class = json_extract<std::string>(config, "class");
-
-  ModelRequirements requirements;
-  if (config.contains("requirements"))
-    for (const auto& requirement : json_get<std::vector<std::string>>(config, "requirements"))
-      requirements.emplace(requirement, asset_downloader_.get_asset(requirement));
-
-  return create_model(model_class, model_dir, std::move(config), std::move(requirements), model_name);
-}
-
-std::filesystem::path ModelHub::locate_model(std::string_view name) {
   const auto& entries = json_get_object(asset_downloader_.assets_json(), "entries");
 
   auto selectors = parse_selectors(name);
@@ -76,10 +60,19 @@ std::filesystem::path ModelHub::locate_model(std::string_view name) {
   if (*best_name != name)
     LOG(TRACE, "Resolved model {} to {}", name, *best_name);
 
-  if (auto model_dir = asset_downloader_.get_downloaded_asset(*best_name))
-    return *model_dir;
+  auto model_dir = asset_downloader_.get_downloaded_asset(*best_name);
+  if (!model_dir)
+    model_dir = asset_downloader_.get_asset(*best_name);
 
-  return asset_downloader_.get_asset(*best_name);
+  Json config = json_parse_path(*model_dir / "model.json");
+  auto model_class = json_extract<std::string>(config, "class");
+
+  ModelRequirements requirements;
+  if (config.contains("requirements"))
+    for (const auto& requirement : json_get<std::vector<std::string>>(config, "requirements"))
+      requirements.emplace(requirement, asset_downloader_.get_asset(requirement));
+
+  return create_model(model_class, *model_dir, std::move(config), std::move(requirements), *best_name);
 }
 
 bool ModelHub::matches_selector(std::string_view model_name, const Json& entry, const Selector& selector) {

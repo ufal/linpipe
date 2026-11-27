@@ -28,34 +28,34 @@ TEST_CASE("ModelHub locates and loads models" * doctest::may_fail(true)) {
   // as a case-insensitive prefix, languages and operations as any element of their lists.
   for (const auto* name : {"nonexistent", "model", "name=test_model_x", "test_model:language=de",
                            "language=en:operation=other", "test_model:language=en:language=de"})
-    CHECK_THROWS_WITH_AS(hub.locate_model(name), doctest::Contains("No model matches"), LinPipeError);
-  CHECK_THROWS_WITH_AS(hub.locate_model("test_model:unknown=key"), doctest::Contains("unknown"), LinPipeError);
+    CHECK_THROWS_WITH_AS(hub.get_model(name), doctest::Contains("No model matches"), LinPipeError);
+  CHECK_THROWS_WITH_AS(hub.get_model("test_model:unknown=key"), doctest::Contains("unknown"), LinPipeError);
   CHECK(!std::filesystem::exists(model_dir));
 
   {
     // An offline hub sees the index, but cannot download the model.
     EnvGuard offline("LINPIPE_OFFLINE", "1");
-    CHECK_THROWS_WITH_AS(ModelHub(TestModel::TEST_MODELS_JSON_URL).locate_model("test_model"), doctest::Contains("offline"), LinPipeError);
+    CHECK_THROWS_WITH_AS(ModelHub(TestModel::TEST_MODELS_JSON_URL).get_model("test_model"), doctest::Contains("offline"), LinPipeError);
   }
 
   // The model downloaded once for all tests; the download itself is performed by a ModelHub.
   copy_test_model(dir.path());
 
   // Already downloaded: the verbatim name, and selectors with a name prefix, languages, and operations.
-  CHECK(hub.locate_model(TestModel::MODEL_NAME) == model_dir);
+  CHECK(hub.get_model(TestModel::MODEL_NAME));
   for (const auto* name : {"test", "test_model", "name=test_model", "language=en", "operation=test_operation",
                            "test_model:language=en", "language=en:operation=test_operation",
                            "name=test:language=en:operation=test_operation"})
-    CHECK(hub.locate_model(name) == model_dir);
+    CHECK(hub.get_model(name));
 
   // The language is any code or name.
   for (const auto* name : {"language=eng", "language=English", "test_model:language=ENGLISH"})
-    CHECK(hub.locate_model(name) == model_dir);
+    CHECK(hub.get_model(name));
 
   {
     // An offline hub finds the downloaded model through selectors too.
     EnvGuard offline("LINPIPE_OFFLINE", "1");
-    CHECK(ModelHub(TestModel::TEST_MODELS_JSON_URL).locate_model("test_model:language=en") == model_dir);
+    CHECK(ModelHub(TestModel::TEST_MODELS_JSON_URL).get_model("test_model:language=en"));
   }
 
   // Loading the model reads its files.
