@@ -10,6 +10,7 @@
 #include "lib/doctest/doctest.h"
 #include "models/model_hub.h"
 #include "models/test_models/test_model.h"
+#include "models/test_models/test_model_cache.h"
 #include "utils/test_utils.h"
 
 namespace linpipe {
@@ -37,8 +38,8 @@ TEST_CASE("ModelHub locates and loads models" * doctest::may_fail(true)) {
     CHECK_THROWS_WITH_AS(ModelHub(TestModel::TEST_MODELS_JSON_URL).locate_model("test_model"), doctest::Contains("offline"), LinPipeError);
   }
 
-  // The single download, by the verbatim model name.
-  CHECK(hub.locate_model(TestModel::MODEL_NAME) == model_dir);
+  // The model downloaded once for all tests; the download itself is performed by a ModelHub.
+  copy_test_model(dir.path());
 
   // Already downloaded: the verbatim name, and selectors with a name prefix, languages, and operations.
   CHECK(hub.locate_model(TestModel::MODEL_NAME) == model_dir);
