@@ -11,6 +11,7 @@
 #include "models/model_hub.h"
 #include "models/test_models/test_model.h"
 #include "models/test_models/test_model_cache.h"
+#include "models/test_models/test_model_no_assets.h"
 #include "utils/test_utils.h"
 
 namespace linpipe {
@@ -59,11 +60,12 @@ TEST_CASE("ModelHub locates and loads models" * doctest::may_fail(true)) {
   }
 
   // Loading the model reads its files.
-  auto model = hub.get_model("test_model");
-  auto* test_model = dynamic_cast<TestModel*>(model.get());
-  REQUIRE(test_model);
+  auto test_model = hub.get_model<TestModel>("test_model");
   CHECK(test_model->dir() == model_dir);
   CHECK(test_model->content() == TestModel::DATA_CONTENT);
+
+  // The model of a different class is rejected.
+  CHECK_THROWS_AS(hub.get_model<TestModelNoAssets>("test_model"), LinPipeError);
 }
 
 } // namespace linpipe
