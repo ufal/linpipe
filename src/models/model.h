@@ -29,7 +29,7 @@ class Model {
       throw LinPipeError{"Model requirement {} is not available", name};
     return it->second;
   }
-  virtual ~Model() = 0;
+  virtual ~Model() = default;
 
  protected:
   explicit Model(std::filesystem::path dir = {}, Json config = {}, ModelRequirements requirements = {})
@@ -40,7 +40,5 @@ class Model {
   Json config_;
   ModelRequirements requirements_;
 };
-
-inline Model::~Model() = default;
 
 } // namespace linpipe
