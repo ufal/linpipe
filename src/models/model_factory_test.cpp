@@ -12,7 +12,7 @@
 #include "lib/doctest/doctest.h"
 #include "models/model_factory.h"
 #include "models/test_models/test_model.h"
-#include "models/test_models/test_model_wo_assets.h"
+#include "models/test_models/test_model_no_assets.h"
 #include "utils/json_utils.h"
 #include "utils/test_utils.h"
 
@@ -57,12 +57,12 @@ TEST_CASE("create_model passes the requirement directories to the model") {
 TEST_CASE("create_model creates a model without assets by class name alone") {
   LoggingLevelGuard logging(LoggingLevel::LEVEL_FATAL);
 
-  auto model = create_model("TestModelWOAssets");
-  auto* test_model = dynamic_cast<TestModelWOAssets*>(model.get());
+  auto model = create_model("TestModelNoAssets");
+  auto* test_model = dynamic_cast<TestModelNoAssets*>(model.get());
   REQUIRE(test_model);
   CHECK(test_model->dir().empty());
   CHECK(test_model->config().is_null());
-  CHECK(test_model->content() == TestModelWOAssets::CONTENT);
+  CHECK(test_model->content() == TestModelNoAssets::CONTENT);
 }
 
 TEST_CASE("create_model rejects an unknown class") {
