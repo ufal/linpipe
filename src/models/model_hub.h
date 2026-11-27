@@ -23,7 +23,6 @@ class ModelHub {
       : asset_downloader_(models_json_url.empty() ? default_models_json_url_ : models_json_url, family_) {}
 
   std::unique_ptr<Model> get_model(std::string_view name);
-  std::filesystem::path locate_model(std::string_view name);
 
  private:
   static bool matches_selector(std::string_view model_name, const Json& entry, const Selector& selector);
