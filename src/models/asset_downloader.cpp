@@ -190,6 +190,9 @@ const Json& AssetDownloader::assets_json() {
 }
 
 const std::filesystem::path& AssetDownloader::cache_dir() {
+  if (local_)
+    return cache_dir_;
+
   std::call_once(cache_dir_once_, [this] {
     cache_dir_ = determine_cache_dirname(family_);
   });
@@ -197,6 +200,9 @@ const std::filesystem::path& AssetDownloader::cache_dir() {
 }
 
 bool AssetDownloader::offline_mode() {
+  if (local_)
+    return true;
+
   std::call_once(offline_mode_once_, [this] {
     auto value = getenv_utf8("LINPIPE_OFFLINE");
     offline_mode_ = value && !value->empty() && *value != "0";

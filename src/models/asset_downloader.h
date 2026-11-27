@@ -18,7 +18,13 @@ namespace linpipe {
 
 class AssetDownloader {
  public:
+  // Online downloader using a user-specific cache directory.
   AssetDownloader(std::string_view assets_json_url, std::string_view family) : assets_json_url_(assets_json_url), family_(family) {}
+
+  // Offline downloader using only the assets already present in the given directory.
+  struct Local {};
+  AssetDownloader(Local /*local*/, std::filesystem::path dir, std::string_view family)
+      : local_(true), family_(family), cache_dir_(std::move(dir)) {}
 
   // Lazy accessors
   const Json& assets_json();
@@ -37,6 +43,7 @@ class AssetDownloader {
   std::filesystem::path get_asset(std::string_view asset_name, std::vector<std::string>& seen_assets);
   std::filesystem::path get_single_asset(std::string_view asset_name);
 
+  bool local_ = false;
   std::string assets_json_url_;
   std::string family_;  // "model", "lib"
 
