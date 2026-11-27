@@ -13,6 +13,7 @@
 #include "lib/doctest/doctest.h"
 #include "models/asset_downloader.h"
 #include "models/test_models/test_model.h"
+#include "models/test_models/test_model_cache.h"
 #include "utils/json_utils.h"
 #include "utils/test_utils.h"
 
@@ -66,7 +67,8 @@ TEST_CASE("AssetDownloader downloads and verifies a model" * doctest::may_fail(t
     CHECK_THROWS_WITH_AS(offline_downloader.get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
   }
 
-  // Download the model.
+  // The model downloaded once for all tests is found without downloading.
+  copy_test_model(dir.path());
   REQUIRE(downloader.get_asset(TestModel::MODEL_NAME) == model_dir);
   CHECK(read_file(model_dir / TestModel::README_FILE) == TestModel::README_CONTENT);
   CHECK(read_file(model_dir / TestModel::DATA_FILE) == TestModel::DATA_CONTENT);
