@@ -9,10 +9,8 @@
 
 LINPIPE_OBJECTS += models/asset_downloader
 LINPIPE_OBJECTS += models/languages
-LINPIPE_OBJECTS += models/model_factory
 LINPIPE_OBJECTS += models/model_hub
 
 LINPIPE_TESTS += models/asset_downloader_test
 LINPIPE_TESTS += models/languages_test
-LINPIPE_TESTS += models/model_factory_test
 LINPIPE_TESTS += models/model_hub_test

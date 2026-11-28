@@ -7,6 +7,12 @@
       "class": "TestModel",
       "languages": ["en"],
       "operations": ["test_operation"]
+    },
+    "test_no_asset_model-261005": {
+      "timestamp": "2026-10-05T12:00:00Z",
+      "class": "TestNoAssetModel",
+      "languages": ["de"],
+      "operations": ["test_no_asset_operation"]
     }
   }
 }
