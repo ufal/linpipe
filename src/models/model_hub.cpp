@@ -31,9 +31,9 @@ bool any_element_matches(const Json& entry, std::string_view key, const Selector
   });
 }
 
-bool matches_selector(std::string_view model_name, const Json& entry, const Selector& selector) {
+bool matches_selector(const Json& entry, const Selector& selector) {
   if (selector.key.empty() || selector.key == "name")
-    return selector.matches(model_name, /*prefix_match=*/true);
+    return selector.matches(json_get<const std::string&>(entry, "name"), /*prefix_match=*/true);
   if (selector.key == "language") return any_element_matches(entry, "languages", selector);
   if (selector.key == "operation") return any_element_matches(entry, "operations", selector);
   throw LinPipeError{"Unknown model selector key '{}'; the supported ones are 'name', 'language', and 'operation'", selector.key};
@@ -74,9 +74,8 @@ std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
       auto match = std::ranges::find_if(entries, [&selectors](const Json& entry) {
         if (!entry.contains("class"))
           return false;
-        const auto& entry_name = json_get<const std::string&>(entry, "name");
-        return std::ranges::all_of(selectors, [&entry_name, &entry](const Selector& selector) {
-          return matches_selector(entry_name, entry, selector);
+        return std::ranges::all_of(selectors, [&entry](const Selector& selector) {
+          return matches_selector(entry, selector);
         });
       });
       if (match == entries.end())
