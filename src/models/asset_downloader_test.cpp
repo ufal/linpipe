@@ -112,7 +112,7 @@ TEST_CASE("AssetDownloader local uses only the given directory") {
   CHECK(downloader.get_asset(TestModel::MODEL_NAME) == model_dir);
 }
 
-TEST_CASE("AssetDownloader indexes the entries by name") {
+TEST_CASE("AssetDownloader indexes and validates the entries") {
   TempDir dir("linpipe_asset_downloader_test");
   install_test_models_json(dir.path());
 
@@ -124,9 +124,20 @@ TEST_CASE("AssetDownloader indexes the entries by name") {
     CHECK(!downloader.assets_entry("unknown_model"));
   }
 
-  // Duplicate entry names are rejected.
   auto models_json = json_parse_path(dir.path() / "models.json");
   auto& entries = json_get_array(models_json, "entries");
+
+  // Unsorted entries are rejected.
+  {
+    auto unsorted_json = models_json;
+    json_get_array(unsorted_json, "entries").front()["timestamp"] = "2000-01-01T00:00:00Z";
+    std::ofstream(dir.path() / "models.json", std::ios::binary) << unsorted_json.dump();
+
+    AssetDownloader downloader(AssetDownloader::Local{}, dir.path(), "model");
+    CHECK_THROWS_WITH_AS(downloader.assets_json(), doctest::Contains("not sorted"), LinPipeError);
+  }
+
+  // Duplicate entry names are rejected.
   Json duplicate = entries.front();
   entries.push_back(std::move(duplicate));
   std::ofstream(dir.path() / "models.json", std::ios::binary) << models_json.dump();
