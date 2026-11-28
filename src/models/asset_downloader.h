@@ -12,6 +12,7 @@
 #include <mutex>
 
 #include "common.h"
+#include "lib/hash_map.h"
 #include "lib/json/json.h"
 
 namespace linpipe {
@@ -30,6 +31,9 @@ class AssetDownloader {
   const Json& assets_json();
   const std::filesystem::path& cache_dir();
   bool offline_mode();
+
+  // The index entry of the given asset, or nullptr when the index does not contain it.
+  const Json* assets_entry(std::string_view asset_name);
 
   // Non-commital, offline, non-downloading asset getter
   std::optional<std::filesystem::path> get_downloaded_asset(std::string_view asset_name);
@@ -50,6 +54,7 @@ class AssetDownloader {
   // Lazily initialized
   std::filesystem::path cache_dir_;
   Json assets_json_;
+  HashMap<std::string_view, const Json*> assets_entries_;  // Points into assets_json_
   bool offline_mode_ = false;
   std::once_flag assets_json_once_, cache_dir_once_, offline_mode_once_;
 };
