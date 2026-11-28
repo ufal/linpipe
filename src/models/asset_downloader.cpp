@@ -156,8 +156,10 @@ void AssetDownloader::download_asset(std::string_view asset_name) {
 
   // Download the asset JSON.
   if (!is_downloaded_file(json_path)) {
-    const auto& entries = json_get_object(assets_json(), "entries");
-    auto entry = entries.find(asset_name);
+    const auto& entries = json_get_array(assets_json(), "entries");
+    auto entry = std::ranges::find_if(entries, [asset_name](const Json& entry) {
+      return json_get<const std::string&>(entry, "name") == asset_name;
+    });
     if (entry == entries.end())
       throw LinPipeError("Unknown {} {}", family_, asset_name);
 

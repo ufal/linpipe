@@ -62,7 +62,7 @@ std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
       throw LinPipeError("The model in {} is not valid", path);
     model_dir = *dir;
   } else {
-    const auto& entries = json_get_object(asset_downloader_.assets_json(), "entries");
+    const auto& entries = json_get_array(asset_downloader_.assets_json(), "entries");
 
     auto selectors = parse_selectors(name);
     if (selectors.empty())
@@ -71,20 +71,21 @@ std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
     const std::string* best_name = nullptr;
     const Json* best_entry = nullptr;
     const std::string* best_timestamp = nullptr;
-    for (const auto& entry : entries.items()) {
-      if (!entry.value().contains("class"))
+    for (const auto& entry : entries) {
+      if (!entry.contains("class"))
         continue;
 
-      auto matches = std::ranges::all_of(selectors, [&entry](const Selector& selector) {
-        return matches_selector(entry.key(), entry.value(), selector);
+      const auto& entry_name = json_get<const std::string&>(entry, "name");
+      auto matches = std::ranges::all_of(selectors, [&entry_name, &entry](const Selector& selector) {
+        return matches_selector(entry_name, entry, selector);
       });
       if (!matches)
         continue;
 
-      const auto& timestamp = json_get<const std::string&>(entry.value(), "timestamp");
+      const auto& timestamp = json_get<const std::string&>(entry, "timestamp");
       if (!best_name || *best_timestamp < timestamp) {
-        best_name = &entry.key();
-        best_entry = &entry.value();
+        best_name = &entry_name;
+        best_entry = &entry;
         best_timestamp = &timestamp;
       }
     }

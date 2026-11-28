@@ -2,18 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://linpipe.org/schemas/asset.schema.json",
   "title": "LinPipe Asset",
-  "description": "Fields shared by every downloadable LinPipe asset (models, libraries, ...).",
+  "description": "Fields shared by every LinPipe asset (models, libraries, ...). An asset with files is downloadable; an asset without files is provided by LinPipe itself and has no 'url'.",
   "type": "object",
   "properties": {
+    "name": {
+      "description": "Asset name; equal to the 'name' of its entry in the corresponding index file.",
+      "type": "string",
+      "minLength": 1
+    },
+    "url": {
+      "description": "The URL of this config file. It is present exactly when the asset has files.",
+      "type": "string",
+      "format": "uri"
+    },
     "timestamp": {
       "description": "When this config was generated (ISO 8601 date-time).",
       "type": "string",
-      "format": "date-time"
-    },
-    "name": {
-      "description": "Asset name; should match its key in the corresponding index file.",
-      "type": "string",
-      "minLength": 1
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
     },
     "requirements": {
       "description": "Names of other assets that this asset depends on.",
@@ -26,7 +32,7 @@
       "default": []
     },
     "files": {
-      "description": "Files that belong to the asset, usually a single archive to download and decompress. May be empty.",
+      "description": "Files that belong to the asset, usually a single archive to download and decompress. Missing for assets without files.",
       "type": "array",
       "items": {
         "type": "object",
@@ -46,7 +52,7 @@
             "enum": ["xz"]
           },
           "sha256": {
-            "description": "SHA-256 checksum of the file (before decompression), as 64 hex characters.",
+            "description": "SHA-256 checksum of the file (after decompression), as 64 hex characters.",
             "type": "string",
             "pattern": "^[0-9a-fA-F]{64}$"
           },
@@ -60,5 +66,9 @@
       }
     }
   },
-  "required": ["timestamp", "name", "files"]
+  "required": ["name", "timestamp"],
+  "dependentRequired": {
+    "url": ["files"],
+    "files": ["url"]
+  }
 }

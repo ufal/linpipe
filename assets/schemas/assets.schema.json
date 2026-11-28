@@ -2,36 +2,40 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://linpipe.org/schemas/assets.schema.json",
   "title": "LinPipe Assets",
-  "description": "A timestamped index of available LinPipe assets, keyed by asset name. Each entry summarizes one asset and links to its full config. Indices of specific asset kinds (such as models.schema.json) have the same structure with additional entry fields.",
+  "description": "A timestamped index of available LinPipe assets. Each entry summarizes one asset and links to its full config; the entry fields are copied from that config. Indices of specific asset kinds (such as models.schema.json) have the same structure with additional entry fields.",
   "type": "object",
   "properties": {
     "timestamp": {
       "description": "When this index was generated (ISO 8601 date-time).",
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
     },
     "entries": {
-      "description": "Map of asset name to its index entry. Each key should equal the 'name' field of the linked config.",
-      "type": "object",
-      "propertyNames": {
-        "minLength": 1
-      },
-      "additionalProperties": {
+      "description": "Index entries with unique names, sorted from the newest to the oldest by their 'timestamp'.",
+      "type": "array",
+      "items": {
         "$anchor": "entry",
         "type": "object",
         "properties": {
+          "name": {
+            "description": "The unique asset name.",
+            "type": "string",
+            "minLength": 1
+          },
           "url": {
-            "description": "Link to the asset's JSON config.",
+            "description": "The URL of the config file, missing for assets without files.",
             "type": "string",
             "format": "uri"
           },
           "timestamp": {
-            "description": "Copy of the 'timestamp' of the linked config: when that config was generated (ISO 8601 date-time).",
+            "description": "When the asset config was generated (ISO 8601 date-time).",
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
           },
           "requirements": {
-            "description": "Copy of the 'requirements' of the linked config: names of other assets that this asset depends on.",
+            "description": "Names of other assets that this asset depends on.",
             "type": "array",
             "items": {
               "type": "string",
@@ -41,7 +45,7 @@
             "default": []
           }
         },
-        "required": ["url", "timestamp"]
+        "required": ["name", "timestamp"]
       }
     }
   },
