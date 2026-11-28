@@ -14,14 +14,14 @@
 
 namespace linpipe {
 
-TestModel::TestModel(const std::filesystem::path& dir, Json config, ModelRequirements requirements)
-    : Model(dir, std::move(config), std::move(requirements)) {
+TestModel::TestModel(std::filesystem::path dir, Json config, Requirements requirements)
+    : AssetModel(std::move(dir), std::move(config), std::move(requirements)) {
   auto path = this->dir() / DATA_FILE;
   InputStream file(path);
   content_.assign(std::istreambuf_iterator<char>(file), {});
   file.close();
 
-  LOG(INFO, "TestModel loaded from {}: {}", this->dir(), content_);
+  LOG(TRACE, "TestModel loaded from {}: {}", this->dir(), content_);
 }
 
 } // namespace linpipe

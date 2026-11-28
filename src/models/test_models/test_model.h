@@ -13,11 +13,11 @@
 
 #include "common.h"
 #include "lib/json/json.h"
-#include "models/model.h"
+#include "models/asset_model.h"
 
 namespace linpipe {
 
-class TestModel : public Model {
+class TestModel : public AssetModel {
  public:
   static constexpr std::string_view MODEL_NAME = "test_model-en-261005";
   static constexpr std::string_view DATA_FILE = "test_model.txt";
@@ -27,7 +27,7 @@ class TestModel : public Model {
   static constexpr std::string_view TEST_MODELS_JSON_URL =
       "https://raw.githubusercontent.com/ufal/linpipe/master/tests/test_model_repo/models.json";
 
-  TestModel(const std::filesystem::path& dir, Json config, ModelRequirements requirements = {});
+  TestModel(std::filesystem::path dir, Json config, Requirements requirements = {});
 
   const std::string& content() const { return content_; }
 

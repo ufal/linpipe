@@ -7,14 +7,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-#include "models/test_models/test_model_no_assets.h"
+#include "models/test_models/test_no_asset_model.h"
 
 namespace linpipe {
 
-TestModelNoAssets::TestModelNoAssets(const std::filesystem::path& /*dir*/, const Json& /*config*/,
-                                     const ModelRequirements& /*requirements*/)
-    : content_(CONTENT) {
-  LOG(INFO, "TestModelNoAssets loaded: {}", content_);
+TestNoAssetModel::TestNoAssetModel() : content_(CONTENT) {
+  LOG(TRACE, "TestNoAssetModel loaded: {}", content_);
 }
 
 } // namespace linpipe
