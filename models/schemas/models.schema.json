@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://linpipe.org/schemas/models.schema.json",
   "title": "LinPipe Models",
-  "description": "A timestamped index of available LinPipe models, keyed by model name. Same structure as assets.schema.json; each entry additionally summarizes the model-specific fields of its config.",
+  "description": "A timestamped index of available LinPipe models. Same structure as assets.schema.json; each entry additionally summarizes the model-specific fields of its config.",
   "allOf": [
     { "$ref": "assets.schema.json" }
   ],
   "properties": {
     "entries": {
-      "additionalProperties": {
+      "items": {
         "$ref": "assets.schema.json#entry",
         "properties": {
           "class": {
@@ -17,7 +17,7 @@
             "minLength": 1
           },
           "languages": {
-            "description": "Copy of the 'languages' of the linked config: languages the model supports.",
+            "description": "Languages the model supports.",
             "type": "array",
             "items": {
               "type": "string",
@@ -27,7 +27,7 @@
             "minItems": 1
           },
           "operations": {
-            "description": "Copy of the 'operations' of the linked config: kinds of operations the model can respond to.",
+            "description": "Kinds of operations the model can respond to.",
             "type": "array",
             "items": {
               "type": "string",
@@ -37,6 +37,7 @@
             "minItems": 1
           }
         },
+        "required": ["class"],
         "unevaluatedProperties": false
       }
     }
