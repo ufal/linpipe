@@ -8,13 +8,13 @@
   "files": [
     {
       "name": "README.md",
-      "url": "https://raw.githubusercontent.com/ufal/linpipe/master/tests/test_model_repo/test_model-en-261005/README.md",
+      "url": "https://raw.githubusercontent.com/ufal/linpipe/master/src/models/test_models/test_model_repo/test_model-en-261005/README.md",
       "sha256": "ea8a771ddc308e3b6e6bdc523f9a4c2d6305f0bdaf485858e975116bd23f6f20",
       "size": 56
     },
     {
       "name": "test_model.txt",
-      "url": "https://raw.githubusercontent.com/ufal/linpipe/master/tests/test_model_repo/test_model-en-261005/test_model.txt.xz",
+      "url": "https://raw.githubusercontent.com/ufal/linpipe/master/src/models/test_models/test_model_repo/test_model-en-261005/test_model.txt.xz",
       "compression": "xz",
       "sha256": "a2adb988546cc76c256c45cc174110c17c90dec1f495e19227a4d74bc1a09891",
       "size": 34

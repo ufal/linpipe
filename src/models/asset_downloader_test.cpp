@@ -13,7 +13,7 @@
 #include "lib/doctest/doctest.h"
 #include "models/asset_downloader.h"
 #include "models/test_models/test_model.h"
-#include "models/test_models/test_model_cache.h"
+#include "models/test_models/test_model_repo.h"
 #include "utils/json_utils.h"
 #include "utils/test_utils.h"
 
@@ -67,9 +67,9 @@ TEST_CASE("AssetDownloader downloads and verifies a model" * doctest::may_fail(t
     CHECK_THROWS_WITH_AS(offline_downloader.get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
   }
 
-  // The model downloaded once for all tests is found without downloading.
-  copy_test_model(dir.path());
+  // Download the model, which must be the one from the test model repository.
   REQUIRE(downloader.get_asset(TestModel::MODEL_NAME) == model_dir);
+  CHECK(read_file(model_dir / "model.json") == read_file(test_model_repo() / TestModel::MODEL_NAME / "model.json"));
   CHECK(read_file(model_dir / TestModel::README_FILE) == TestModel::README_CONTENT);
   CHECK(read_file(model_dir / TestModel::DATA_FILE) == TestModel::DATA_CONTENT);
   CHECK(downloader.get_downloaded_asset(TestModel::MODEL_NAME) == model_dir);
@@ -94,8 +94,7 @@ TEST_CASE("AssetDownloader downloads and verifies a model" * doctest::may_fail(t
   CHECK(!std::filesystem::exists(model_dir / TestModel::README_FILE));
 }
 
-TEST_CASE("AssetDownloader local uses only the given directory" * doctest::may_fail(true)) {
-  LoggingLevelGuard logging(LoggingLevel::LEVEL_FATAL);
+TEST_CASE("AssetDownloader local uses only the given directory") {
   TempDir dir("linpipe_asset_downloader_test");
 
   AssetDownloader downloader(AssetDownloader::Local{}, dir.path(), "model");
@@ -108,7 +107,7 @@ TEST_CASE("AssetDownloader local uses only the given directory" * doctest::may_f
   CHECK_THROWS_WITH_AS(downloader.get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
 
   // A present asset is found.
-  copy_test_model(dir.path());
+  install_test_model(dir.path());
   CHECK(downloader.get_downloaded_asset(TestModel::MODEL_NAME) == model_dir);
   CHECK(downloader.get_asset(TestModel::MODEL_NAME) == model_dir);
 }
