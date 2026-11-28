@@ -62,48 +62,40 @@ std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
       throw LinPipeError("The model in {} is not valid", path);
     model_dir = *dir;
   } else {
-    const auto& entries = json_get_array(asset_downloader_.assets_json(), "entries");
+    // An exact model name is used directly; otherwise, the first (newest) entry matching the selectors is used.
+    const Json* best_entry = asset_downloader_.assets_entry(name);
+    if (!best_entry || !best_entry->contains("class")) {
+      auto selectors = parse_selectors(name);
+      if (selectors.empty())
+        throw LinPipeError{"No model selectors were given"};
 
-    auto selectors = parse_selectors(name);
-    if (selectors.empty())
-      throw LinPipeError{"No model selectors were given"};
-
-    const std::string* best_name = nullptr;
-    const Json* best_entry = nullptr;
-    const std::string* best_timestamp = nullptr;
-    for (const auto& entry : entries) {
-      if (!entry.contains("class"))
-        continue;
-
-      const auto& entry_name = json_get<const std::string&>(entry, "name");
-      auto matches = std::ranges::all_of(selectors, [&entry_name, &entry](const Selector& selector) {
-        return matches_selector(entry_name, entry, selector);
+      // The entries are sorted from the newest, so the first matching one is the newest.
+      const auto& entries = json_get_array(asset_downloader_.assets_json(), "entries");
+      auto match = std::ranges::find_if(entries, [&selectors](const Json& entry) {
+        if (!entry.contains("class"))
+          return false;
+        const auto& entry_name = json_get<const std::string&>(entry, "name");
+        return std::ranges::all_of(selectors, [&entry_name, &entry](const Selector& selector) {
+          return matches_selector(entry_name, entry, selector);
+        });
       });
-      if (!matches)
-        continue;
-
-      const auto& timestamp = json_get<const std::string&>(entry, "timestamp");
-      if (!best_name || *best_timestamp < timestamp) {
-        best_name = &entry_name;
-        best_entry = &entry;
-        best_timestamp = &timestamp;
-      }
+      if (match == entries.end())
+        throw LinPipeError{"No model matches {}", name};
+      best_entry = &*match;
     }
 
-    if (!best_name)
-      throw LinPipeError{"No model matches {}", name};
-
-    if (*best_name != name)
-      LOG(TRACE, "Resolved model {} to {}", name, *best_name);
+    const auto& best_name = json_get<const std::string&>(*best_entry, "name");
+    if (best_name != name)
+      LOG(TRACE, "Resolved model {} to {}", name, best_name);
 
     if (!best_entry->contains("url")) {
       const auto& model_class = json_get<const std::string&>(*best_entry, "class");
       if (auto model = create_no_asset_model(model_class))
         return model;
-      throw LinPipeError("Model {} of class {} has no URL, but the class requires assets", *best_name, model_class);
+      throw LinPipeError("Model {} of class {} has no URL, but the class requires assets", best_name, model_class);
     }
 
-    model_dir = asset_downloader_.get_asset(*best_name);
+    model_dir = asset_downloader_.get_asset(best_name);
   }
 
   Json config = json_parse_path(model_dir / "model.json");

@@ -185,11 +185,18 @@ const Json& AssetDownloader::assets_json() {
       download_to_file(assets_json_url_, path, {}, {}, {}, true);
     assets_json_ = json_parse_path(path);
 
+    // The entries must have unique names and be sorted from the newest to the oldest.
     assets_entries_.clear();
+    const std::string* previous_timestamp = nullptr;
     for (const auto& entry : json_get_array(assets_json_, "entries")) {
       const auto& name = json_get<const std::string&>(entry, "name");
       if (!assets_entries_.try_emplace(name, &entry).second)
         throw LinPipeError("The {} index {} contains a duplicate entry {}", family_, path, name);
+
+      const auto& timestamp = json_get<const std::string&>(entry, "timestamp");
+      if (previous_timestamp && *previous_timestamp < timestamp)
+        throw LinPipeError("The {} index {} is not sorted from the newest, entry {} is out of order", family_, path, name);
+      previous_timestamp = &timestamp;
     }
   });
   return assets_json_;
