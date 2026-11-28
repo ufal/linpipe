@@ -25,7 +25,7 @@ class TestModel : public AssetModel {
   static constexpr std::string_view README_FILE = "README.md";
   static constexpr std::string_view README_CONTENT = "# LinPipe Test Model\n\nThis is a test model for LinPipe.\n";
   static constexpr std::string_view TEST_MODELS_JSON_URL =
-      "https://raw.githubusercontent.com/ufal/linpipe/master/tests/test_model_repo/models.json";
+      "https://raw.githubusercontent.com/ufal/linpipe/master/src/models/test_models/test_model_repo/models.json";
 
   TestModel(std::filesystem::path dir, Json config, Requirements requirements = {});
 

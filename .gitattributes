@@ -1,0 +1,2 @@
+# Test model repository files must be kept byte-exact, as their sizes and checksums are verified.
+src/models/test_models/test_model_repo/** -text
