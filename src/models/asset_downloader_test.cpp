@@ -7,7 +7,6 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -28,12 +27,6 @@ std::string read_file(const std::filesystem::path& path) {
   std::ostringstream content;
   content << file.rdbuf();
   return content.str();
-}
-
-bool has_entry(const Json& assets_json, std::string_view name) {
-  return std::ranges::any_of(json_get_array(assets_json, "entries"), [name](const Json& entry) {
-    return json_get<const std::string&>(entry, "name") == name;
-  });
 }
 
 } // namespace
@@ -63,14 +56,14 @@ TEST_CASE("AssetDownloader downloads and verifies a model" * doctest::may_fail(t
   auto model_dir = dir.path() / TestModel::MODEL_NAME;
 
   // Download only the model index.
-  CHECK(has_entry(downloader.assets_json(), TestModel::MODEL_NAME));
+  CHECK(downloader.assets_entry(TestModel::MODEL_NAME));
   CHECK(!downloader.get_downloaded_asset(TestModel::MODEL_NAME));
 
   {
     // An offline downloader sees the index, but cannot download the model.
     EnvGuard offline("LINPIPE_OFFLINE", "1");
     AssetDownloader offline_downloader(TestModel::TEST_MODELS_JSON_URL, "model");
-    CHECK(has_entry(offline_downloader.assets_json(), TestModel::MODEL_NAME));
+    CHECK(offline_downloader.assets_entry(TestModel::MODEL_NAME));
     CHECK_THROWS_WITH_AS(offline_downloader.get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
   }
 
@@ -117,6 +110,29 @@ TEST_CASE("AssetDownloader local uses only the given directory") {
   install_test_model(dir.path());
   CHECK(downloader.get_downloaded_asset(TestModel::MODEL_NAME) == model_dir);
   CHECK(downloader.get_asset(TestModel::MODEL_NAME) == model_dir);
+}
+
+TEST_CASE("AssetDownloader indexes the entries by name") {
+  TempDir dir("linpipe_asset_downloader_test");
+  install_test_models_json(dir.path());
+
+  {
+    AssetDownloader downloader(AssetDownloader::Local{}, dir.path(), "model");
+    const auto* entry = downloader.assets_entry(TestModel::MODEL_NAME);
+    REQUIRE(entry);
+    CHECK(json_get<const std::string&>(*entry, "name") == TestModel::MODEL_NAME);
+    CHECK(!downloader.assets_entry("unknown_model"));
+  }
+
+  // Duplicate entry names are rejected.
+  auto models_json = json_parse_path(dir.path() / "models.json");
+  auto& entries = json_get_array(models_json, "entries");
+  Json duplicate = entries.front();
+  entries.push_back(std::move(duplicate));
+  std::ofstream(dir.path() / "models.json", std::ios::binary) << models_json.dump();
+
+  AssetDownloader downloader(AssetDownloader::Local{}, dir.path(), "model");
+  CHECK_THROWS_WITH_AS(downloader.assets_json(), doctest::Contains("duplicate"), LinPipeError);
 }
 
 } // namespace linpipe

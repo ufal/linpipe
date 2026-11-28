@@ -156,11 +156,8 @@ void AssetDownloader::download_asset(std::string_view asset_name) {
 
   // Download the asset JSON.
   if (!is_downloaded_file(json_path)) {
-    const auto& entries = json_get_array(assets_json(), "entries");
-    auto entry = std::ranges::find_if(entries, [asset_name](const Json& entry) {
-      return json_get<const std::string&>(entry, "name") == asset_name;
-    });
-    if (entry == entries.end())
+    const auto* entry = assets_entry(asset_name);
+    if (!entry)
       throw LinPipeError("Unknown {} {}", family_, asset_name);
 
     const auto& asset_json_url = json_get<const std::string&>(*entry, "url");
@@ -187,8 +184,21 @@ const Json& AssetDownloader::assets_json() {
     if (!offline_mode())
       download_to_file(assets_json_url_, path, {}, {}, {}, true);
     assets_json_ = json_parse_path(path);
+
+    assets_entries_.clear();
+    for (const auto& entry : json_get_array(assets_json_, "entries")) {
+      const auto& name = json_get<const std::string&>(entry, "name");
+      if (!assets_entries_.try_emplace(name, &entry).second)
+        throw LinPipeError("The {} index {} contains a duplicate entry {}", family_, path, name);
+    }
   });
   return assets_json_;
+}
+
+const Json* AssetDownloader::assets_entry(std::string_view asset_name) {
+  assets_json();
+  auto it = assets_entries_.find(asset_name);
+  return it != assets_entries_.end() ? it->second : nullptr;
 }
 
 const std::filesystem::path& AssetDownloader::cache_dir() {
