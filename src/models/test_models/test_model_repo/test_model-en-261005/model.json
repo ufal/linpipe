@@ -5,7 +5,6 @@
   "class": "TestModel",
   "languages": ["en"],
   "operations": ["test_operation"],
-  "requirements": [],
   "files": [
     {
       "name": "README.md",
