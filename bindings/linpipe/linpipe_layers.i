@@ -57,17 +57,19 @@ class Layer {
     /**
      Create a view of the layer matching the given selectors.
 
-     The view refers to the layer, so the layer must outlive it.
+     The views of a layer are ordered from the most preferred one, and the first
+     view matching the selectors is created. The view refers to the layer, so the
+     layer must outlive it.
 
      Args:
        selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;
          a literal colon is written as `::`.
 
      Returns:
-       the unique view of the layer matching all the selectors.
+       the first view of the layer matching all the selectors.
 
      Raises:
-       LinPipeError: if no view or multiple views match the selectors, or if the selectors are invalid.*/
+       LinPipeError: if no view matches the selectors, or if the selectors are invalid.*/
     View* create_view(LINPIPE_STRING_VIEW selectors) const { return $self->create_view(parse_selectors(selectors)).release(); }
   }
 
