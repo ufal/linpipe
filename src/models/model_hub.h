@@ -23,9 +23,13 @@ class ModelHub {
   explicit ModelHub(std::string_view models_json_url = {})
       : asset_downloader_(models_json_url.empty() ? default_models_json_url_ : models_json_url, family_) {}
 
+  // Return a model given a name or selectors.
   std::unique_ptr<Model> get_model(std::string_view name);
   template<std::derived_from<Model> T>
   std::unique_ptr<T> get_model(std::string_view name);
+
+  // The model index, loaded lazily.
+  const Json& models_json() { return asset_downloader_.assets_json(); }
 
  private:
   // The class of the model without assets known to the binary by the given model name, or an empty view.

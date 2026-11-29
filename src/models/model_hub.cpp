@@ -70,7 +70,7 @@ std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
         throw LinPipeError{"No model selectors were given"};
 
       // The entries are sorted from the newest, so the first matching one is the newest.
-      const auto& entries = json_get_array(asset_downloader_.assets_json(), "entries");
+      const auto& entries = json_get_array(models_json(), "entries");
       auto match = std::ranges::find_if(entries, [&selectors](const Json& entry) {
         if (!entry.contains("class"))
           return false;
