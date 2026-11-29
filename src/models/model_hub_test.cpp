@@ -26,6 +26,7 @@ TEST_CASE("ModelHub locates and loads models") {
   install_test_models_json(dir.path());
   ModelHub hub(TestModel::TEST_MODELS_JSON_URL);
   auto model_dir = dir.path() / TestModel::MODEL_NAME;
+  CHECK(json_get_array(hub.models_json(), "entries").size() == 2);
 
   // Unmatched selectors need only the model index. Every selector must match: the name
   // as a case-insensitive prefix, languages and operations as any element of their lists.
