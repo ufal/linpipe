@@ -71,10 +71,6 @@ std::unique_ptr<View> Layer::create_view(std::span<const Selector> selectors, bo
     if (!throw_on_error) return nullptr;
     throw LinPipeError("No view of layer '{}:type={}' matches the selectors '{}'", name, type(), selectors);
   }
-  if (std::ranges::any_of(std::next(provider), providers.end(), provides)) {
-    if (!throw_on_error) return nullptr;
-    throw LinPipeError("Multiple views of layer '{}:type={}' match the selectors '{}'", name, type(), selectors);
-  }
 
   return provider->create(*this);
 }

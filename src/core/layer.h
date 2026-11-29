@@ -35,7 +35,9 @@ class Layer {
   // this layer to the state of a newly constructed layer of its type.
   virtual std::unique_ptr<Layer> move_to_unique() = 0;
 
+  // The provided views, from the most preferred one.
   virtual std::span<const ViewProvider> views() const = 0;
+  // The first provided view matching all the selectors; if there is none, throws or returns nullptr.
   std::unique_ptr<View> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
   template<std::derived_from<View> T>
   std::unique_ptr<T> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
