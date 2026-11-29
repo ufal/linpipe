@@ -12,6 +12,7 @@
 #include "common.h"
 #include "core/layer.h"
 #include "core/selector.h"
+#include "core/view.h"
 #include "lib/json/json.h"
 
 namespace linpipe {
@@ -36,6 +37,14 @@ class Document {
   std::unique_ptr<Layer> del_layer(std::span<const Selector> selectors);
 
   const std::vector<std::unique_ptr<Layer>>& layers() const { return layers_; }
+
+  // The first view matching the view selectors, created from the latest layer matching the layer selectors and
+  // providing such a view; the selectors with a key starting with "layer_" are layer selectors (without
+  // the prefix), the others are view selectors. If there is no such view, throws or returns nullptr.
+  std::unique_ptr<View> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
+  // The same, additionally checking that the created view is a T.
+  template<std::derived_from<View> T>
+  std::unique_ptr<T> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
 
   // The metadata must be a JSON object; a missing key in get_metadata_key throws.
   Json& metadata() { return metadata_; }
@@ -70,6 +79,17 @@ const T* Document::get_layer(std::span<const Selector> selectors, bool throw_on_
 template<std::derived_from<Layer> T>
 T* Document::get_layer(std::span<const Selector> selectors, bool throw_on_error) {
   return const_cast<T*>(std::as_const(*this).get_layer<T>(selectors, throw_on_error));
+}
+
+template<std::derived_from<View> T>
+std::unique_ptr<T> Document::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
+  auto view = create_view(selectors, throw_on_error);
+  if (!view) return nullptr;
+  if (!dynamic_cast<T*>(view.get())) {
+    if (!throw_on_error) return nullptr;
+    throw LinPipeError("The view of the document matching the selectors '{}' is not a '{}' view", selectors, T::TYPE);
+  }
+  return std::unique_ptr<T>(static_cast<T*>(view.release()));
 }
 
 } // namespace linpipe

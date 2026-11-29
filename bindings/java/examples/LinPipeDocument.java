@@ -12,6 +12,7 @@ import cz.cuni.mff.ufal.linpipe.Document;
 import cz.cuni.mff.ufal.linpipe.Layers;
 import cz.cuni.mff.ufal.linpipe.LinPipeError;
 import cz.cuni.mff.ufal.linpipe.PlainTextLayer;
+import cz.cuni.mff.ufal.linpipe.PlainTextView;
 
 class LinPipeDocument {
   public static void main(String[] args) {
@@ -30,6 +31,8 @@ class LinPipeDocument {
     PlainTextLayer text = (PlainTextLayer) document.get_layer("name=plain_text");
     System.out.println("Text of the first layer: " + text.getText());
     System.out.println("Latest layer name: " + document.get_layer().getName());
+    PlainTextView view = (PlainTextView) document.create_view("plain_text:layer_name=plain_text");
+    System.out.println("Text from a view of the first layer: " + view.text());
     System.out.println("Removed layer name: " + document.del_layer("name=plain_text_2").getName());
 
     document.set_metadata_key("title", "Hello");

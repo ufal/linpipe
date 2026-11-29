@@ -84,6 +84,31 @@ class Document {
      a reference to the layers of the document.*/
   const std::vector<std::unique_ptr<Layer>>& layers() const;
 
+  %newobject create_view;
+  %extend {
+    /**
+     Create a view matching the given selectors from the latest suitable layer.
+
+     The selectors whose key starts with `layer_` select the layer (with the prefix
+     removed, e.g., `layer_name=text`), the others select the view of the layer.
+     The first view matching the view selectors (see [linpipe.Layer.create_view][])
+     is created from the latest layer matching the layer selectors and providing
+     such a view.
+
+     The view refers to the layer, so the document must outlive it.
+
+     Args:
+       selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;
+         a literal colon is written as `::`.
+
+     Returns:
+       the view matching all the view selectors.
+
+     Raises:
+       LinPipeError: if no layer provides a matching view, or if the selectors are invalid.*/
+    View* create_view(LINPIPE_STRING_VIEW selectors) const { return $self->create_view(parse_selectors(selectors)).release(); }
+  }
+
   %extend {
     /**
      Format the document metadata as JSON.

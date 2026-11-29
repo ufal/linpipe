@@ -11,6 +11,7 @@
 #include "layers/plain_text_layer.h"
 #include "lib/doctest/doctest.h"
 #include "lib/json/json.h"
+#include "views/plain_text_view.h"
 
 namespace linpipe {
 
@@ -76,6 +77,26 @@ TEST_CASE("Document::del_layer") {
   CHECK(deleted.get() == &text);
   CHECK(doc.layers().size() == 1);
   CHECK(doc.layers().front()->name == "plain_text_2");
+}
+
+TEST_CASE("Document::create_view") {
+  Document doc;
+  CHECK_THROWS_WITH_AS(doc.create_view({}), doctest::Contains("No layer"), LinPipeError);
+  CHECK(!doc.create_view({}, false));
+
+  doc.add_layer(std::make_unique<PlainTextLayer>()).text = "first";
+  doc.add_layer(std::make_unique<PlainTextLayer>()).text = "second";
+  doc.add_layer(std::make_unique<OtherLayer>());
+
+  // The latest layer providing a matching view is used; layer selectors start with "layer_".
+  CHECK(doc.create_view<PlainTextView>({})->text() == "second");
+  CHECK(doc.create_view<PlainTextView>(parse_selectors("plain_text"))->text() == "second");
+  CHECK(doc.create_view<PlainTextView>(parse_selectors("plain_text:layer_name=plain_text"))->text() == "first");
+  CHECK(doc.create_view(parse_selectors("layer_type=plain_text"))->type() == "plain_text");
+
+  CHECK_THROWS_WITH_AS(doc.create_view(parse_selectors("layer_type=other")), doctest::Contains("No layer"), LinPipeError);
+  CHECK_THROWS_WITH_AS(doc.create_view(parse_selectors("plain_text:layer_name=unknown")), doctest::Contains("No layer"), LinPipeError);
+  CHECK(!doc.create_view(parse_selectors("unknown"), false));
 }
 
 TEST_CASE("Document metadata") {
