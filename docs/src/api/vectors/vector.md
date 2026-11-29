@@ -2,7 +2,7 @@
 
 A vector is a typed sequence of elements (a SWIG-wrapped `std::vector`); every
 vector type is a separate class, e.g., [Strings][linpipe.Strings] or
-[Layers][linpipe.Layers].
+[Documents][linpipe.Documents].
 
 ## Common API
 
@@ -30,7 +30,7 @@ inserted values stay independent of the vector.
 
 ### Vectors of Uniquely-Owned Objects
 
-A vector of uniquely-owned objects, like [Layers][linpipe.Layers], stores every
+A vector of uniquely-owned objects, like [Documents][linpipe.Documents], stores every
 element separately, and the methods returning elements return references, so
 modifying the returned object modifies the vector element. Such references are
 valid until the element is replaced or removed, and the vector must be kept

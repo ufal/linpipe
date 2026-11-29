@@ -65,6 +65,8 @@ nav = [
   { "API Reference" = [
     "api/index.md",
     { "Core Classes" = [
+      "api/corpus.md",
+      "api/document.md",
       { "Layers" = [
         "api/layers/layer.md",
         "api/layers/plain_text_layer.md",
@@ -78,6 +80,7 @@ nav = [
       "api/linpipe_error.md",
       { "Vectors" = [
         "api/vectors/vector.md",
+        "api/vectors/documents.md",
         "api/vectors/layers.md",
         "api/vectors/strings.md",
       ] },

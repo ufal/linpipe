@@ -116,4 +116,5 @@ LINPIPE_VECTOR(Strings, std::string, str, "A vector of strings.");
 // The views must precede the layers, whose methods return views.
 %include "linpipe_views.i"
 %include "linpipe_layers.i"
+%include "linpipe_document.i"
 %include "linpipe_version.i"

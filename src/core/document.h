@@ -1,0 +1,75 @@
+// This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+//
+// Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+// of Mathematics and Physics, Charles University in Prague, Czech Republic.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+#pragma once
+
+#include "common.h"
+#include "core/layer.h"
+#include "core/selector.h"
+#include "lib/json/json.h"
+
+namespace linpipe {
+
+// A document is a sequence of layers with unique names, from the oldest to the latest.
+class Document {
+ public:
+  // Adds the layer, naming it by its type if unnamed and suffixing a duplicate name by _2, _3, ...
+  template<std::derived_from<Layer> T>
+  T& add_layer(std::unique_ptr<T> layer);
+
+  // The latest layer matching all the selectors; if there is none, throws or returns nullptr.
+  const Layer* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true) const;
+  Layer* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true);
+  // The same, additionally checking that the found layer is a T.
+  template<std::derived_from<Layer> T>
+  const T* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true) const;
+  template<std::derived_from<Layer> T>
+  T* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true);
+
+  // Removes and returns the single layer matching all the selectors.
+  std::unique_ptr<Layer> del_layer(std::span<const Selector> selectors);
+
+  const std::vector<std::unique_ptr<Layer>>& layers() const { return layers_; }
+
+  // The metadata must be a JSON object; a missing key in get_metadata_key throws.
+  Json& metadata() { return metadata_; }
+  const Json& metadata() const { return metadata_; }
+  bool has_metadata_key(std::string_view key) const;
+  const Json& get_metadata_key(std::string_view key) const;
+  Json& get_metadata_key(std::string_view key);
+  Json& set_metadata_key(std::string_view key, Json value);
+  bool del_metadata_key(std::string_view key);
+
+ private:
+  Layer& append_layer(std::unique_ptr<Layer> layer);
+
+  std::vector<std::unique_ptr<Layer>> layers_;
+  Json metadata_ = Json::object();
+};
+
+template<std::derived_from<Layer> T>
+T& Document::add_layer(std::unique_ptr<T> layer) {
+  return static_cast<T&>(append_layer(std::move(layer)));
+}
+
+template<std::derived_from<Layer> T>
+const T* Document::get_layer(std::span<const Selector> selectors, bool throw_on_error) const {
+  const auto* layer = get_layer(selectors, throw_on_error);
+  if (!layer) return nullptr;
+  if (const auto* typed_layer = dynamic_cast<const T*>(layer)) return typed_layer;
+  if (!throw_on_error) return nullptr;
+  throw LinPipeError("The layer '{}:name={}' matching the selectors '{}' is not a '{}' layer", layer->type(), layer->name, selectors, T::TYPE);
+}
+
+template<std::derived_from<Layer> T>
+T* Document::get_layer(std::span<const Selector> selectors, bool throw_on_error) {
+  return const_cast<T*>(std::as_const(*this).get_layer<T>(selectors, throw_on_error));
+}
+
+} // namespace linpipe

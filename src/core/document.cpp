@@ -1,0 +1,94 @@
+// This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+//
+// Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+// of Mathematics and Physics, Charles University in Prague, Czech Republic.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+#include <algorithm>
+
+#include "core/document.h"
+#include "utils/json_utils.h"
+
+namespace linpipe {
+
+Layer& Document::append_layer(std::unique_ptr<Layer> layer) {
+  if (!layer)
+    throw LinPipeError("Cannot add a null layer to a document");
+
+  if (layer->name.empty())
+    layer->name = layer->type();
+
+  auto has_name = [this](std::string_view name) {
+    return std::ranges::any_of(layers_, [name](const std::unique_ptr<Layer>& layer) { return layer->name == name; });
+  };
+  if (has_name(layer->name)) {
+    int suffix = 2;
+    while (has_name(fmt::format("{}_{}", layer->name, suffix)))
+      suffix++;
+    layer->name = fmt::format("{}_{}", layer->name, suffix);
+  }
+
+  layers_.push_back(std::move(layer));
+  return *layers_.back();
+}
+
+const Layer* Document::get_layer(std::span<const Selector> selectors, bool throw_on_error) const {
+  auto latest_layers = layers_ | std::views::reverse;
+  auto layer = std::ranges::find_if(latest_layers, [selectors](const std::unique_ptr<Layer>& layer) {
+    return layer->matches(selectors);
+  });
+  if (layer != latest_layers.end()) return layer->get();
+  if (!throw_on_error) return nullptr;
+  throw LinPipeError("No layer of the document matches the selectors '{}'", selectors);
+}
+
+Layer* Document::get_layer(std::span<const Selector> selectors, bool throw_on_error) {
+  return const_cast<Layer*>(std::as_const(*this).get_layer(selectors, throw_on_error));
+}
+
+std::unique_ptr<Layer> Document::del_layer(std::span<const Selector> selectors) {
+  auto matches = [selectors](const std::unique_ptr<Layer>& layer) { return layer->matches(selectors); };
+  auto layer = std::ranges::find_if(layers_, matches);
+  if (layer == layers_.end())
+    throw LinPipeError("No layer of the document matches the selectors '{}'", selectors);
+  if (std::ranges::any_of(std::next(layer), layers_.end(), matches))
+    throw LinPipeError("Multiple layers of the document match the selectors '{}'", selectors);
+
+  auto deleted = std::move(*layer);
+  layers_.erase(layer);
+  return deleted;
+}
+
+bool Document::has_metadata_key(std::string_view key) const {
+  json_assert_object(metadata_);
+  return metadata_.contains(key);
+}
+
+const Json& Document::get_metadata_key(std::string_view key) const {
+  json_assert_object(metadata_);
+  auto value = metadata_.find(key);
+  if (value == metadata_.end())
+    throw LinPipeError("The document metadata do not contain a key '{}'", key);
+  return *value;
+}
+
+Json& Document::get_metadata_key(std::string_view key) {
+  return const_cast<Json&>(std::as_const(*this).get_metadata_key(key));
+}
+
+Json& Document::set_metadata_key(std::string_view key, Json value) {
+  json_assert_object(metadata_);
+  auto& stored = metadata_[key];
+  stored = std::move(value);
+  return stored;
+}
+
+bool Document::del_metadata_key(std::string_view key) {
+  json_assert_object(metadata_);
+  return metadata_.erase(key) > 0;
+}
+
+} // namespace linpipe
