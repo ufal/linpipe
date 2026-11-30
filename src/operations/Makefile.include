@@ -9,10 +9,12 @@
 
 LINPIPE_OBJECTS += operations/did_you_mean
 LINPIPE_OBJECTS += operations/operation_arguments
+LINPIPE_OBJECTS += operations/operation_help
 LINPIPE_OBJECTS += operations/operation_registry
 LINPIPE_OBJECTS += operations/pipeline_arguments
 
 LINPIPE_TESTS += operations/did_you_mean_test
 LINPIPE_TESTS += operations/operation_arguments_test
+LINPIPE_TESTS += operations/operation_help_test
 LINPIPE_TESTS += operations/operation_registry_test
 LINPIPE_TESTS += operations/pipeline_arguments_test
