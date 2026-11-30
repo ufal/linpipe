@@ -13,3 +13,25 @@
   max-width: 100%;
   margin: 0 auto;
 }
+
+a code.doc-symbol-option,
+code.doc-symbol-option {
+  color: var(--doc-symbol-attribute-fg-color);
+}
+.md-content code.doc-symbol-option::after {
+  content: "option";
+}
+.md-sidebar code.doc-symbol-option::after {
+  content: "o";
+}
+
+a code.doc-symbol-positional,
+code.doc-symbol-positional {
+  color: var(--doc-symbol-parameter-fg-color);
+}
+.md-content code.doc-symbol-positional::after {
+  content: "positional";
+}
+.md-sidebar code.doc-symbol-positional::after {
+  content: "p";
+}
