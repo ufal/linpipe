@@ -9,8 +9,14 @@ $(API_STUB): $(wildcard ../bindings/linpipe/*.i ../bindings/python/*.i) ../bindi
 	cp ../bindings/python/linpipe/__init__.pyi $@
 api: $(API_STUB)
 
+.PHONY: operations
+OPERATIONS_SUMMARY := src/operations/SUMMARY.md
+$(OPERATIONS_SUMMARY): ../src/operations/operation_registry.cpp scripts/operations.py
+	python3 scripts/operations.py $< $(dir $@)
+operations: $(OPERATIONS_SUMMARY)
+
 .PHONY: site serve
-PREREQUISITIES := Makefile zensical.toml $(wildcard src/* src/*/* src/*/*/*) $(API_STUB)
+PREREQUISITIES := Makefile zensical.toml $(wildcard src/* src/*/* src/*/*/*) $(API_STUB) $(OPERATIONS_SUMMARY)
 site: $(PREREQUISITIES)
 	venv/bin/zensical build
 	@rm -rf site/assets/images site/assets/stylesheets/classic site/partials
@@ -23,4 +29,4 @@ venv:
 
 .PHONY: clean
 clean:
-	rm -rf site/ pyi_api/
+	rm -rf site/ pyi_api/ src/operations/
