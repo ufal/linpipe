@@ -8,6 +8,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 LINPIPE_OBJECTS += operations/did_you_mean
+LINPIPE_OBJECTS += operations/main
 LINPIPE_OBJECTS += operations/operation_arguments
 LINPIPE_OBJECTS += operations/operation_help
 LINPIPE_OBJECTS += operations/operation_registry
