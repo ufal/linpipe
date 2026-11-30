@@ -38,6 +38,17 @@ class LinPipeError(RuntimeError):
 }
 %typemap(freearg) std::string_view ""
 
+// Before main writes to the standard output and error, sys.stdout and sys.stderr are flushed.
+%{
+static void linpipe_python_flush(const char* name) {
+  PyObject* stream = PySys_GetObject(name);
+  if (!stream || stream == Py_None) return;
+  PyObject* result = PyObject_CallMethod(stream, "flush", nullptr);
+  result ? Py_DECREF(result) : PyErr_Clear();
+}
+#define LINPIPE_MAIN_FLUSH_CALLER() (linpipe_python_flush("stdout"), linpipe_python_flush("stderr"))
+%}
+
 %include "linpipe_python_vector.i"
 
 %include "../linpipe/linpipe.i"
