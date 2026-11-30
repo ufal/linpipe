@@ -80,6 +80,7 @@ nav = [
     ] },
     { "Utilities" = [
       "api/linpipe_error.md",
+      "api/main.md",
       { "Vectors" = [
         "api/vectors/vector.md",
         "api/vectors/documents.md",
