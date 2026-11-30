@@ -16,7 +16,7 @@ swig:
 	make -C ../python swig
 	mkdir -p linpipe src
 	cp ../python/linpipe_python.cpp src/
-	cp ../python/linpipe/__init__.py* linpipe/
+	cp ../python/linpipe/__init__.py* ../python/linpipe/__main__.py linpipe/
 	sed '$$ a\\n__version__ = "'"$$(sed -n 's/^version = "\(.*\)"$$/\1/p' pyproject.toml)"'"' -i linpipe/__init__.py
 	sed -e '$$ a\\n__version__ : str\n"""The version of the linpipe Python package."""' -i linpipe/__init__.pyi
 	>linpipe/py.typed
