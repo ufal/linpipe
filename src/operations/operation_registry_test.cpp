@@ -11,6 +11,7 @@
 
 #include "lib/doctest/doctest.h"
 #include "lib/hash_set.h"
+#include "operations/operation_arguments.h"
 #include "operations/operation_registry.h"
 
 namespace linpipe {
@@ -45,6 +46,10 @@ TEST_CASE("OperationRegistry") {
     }
 
     CHECK(is_valid_positional(operation.positional));
+
+    // parsing the operation without arguments parses all its default values
+    size_t position = 0;
+    CHECK_NOTHROW(OperationArguments::parse(operation, {}, position));
   }
 }
 

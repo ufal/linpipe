@@ -7,8 +7,12 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+LINPIPE_OBJECTS += operations/did_you_mean
 LINPIPE_OBJECTS += operations/operation_arguments
 LINPIPE_OBJECTS += operations/operation_registry
+LINPIPE_OBJECTS += operations/pipeline_arguments
 
+LINPIPE_TESTS += operations/did_you_mean_test
 LINPIPE_TESTS += operations/operation_arguments_test
 LINPIPE_TESTS += operations/operation_registry_test
+LINPIPE_TESTS += operations/pipeline_arguments_test
