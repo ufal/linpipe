@@ -39,6 +39,7 @@ CheckOptions:
 HeaderFilterRegex: ".*"
 ExtraArgs: [
   "--system-header-prefix=lib/doctest/",
+  "--system-header-prefix=lib/fast_float/",
   "--system-header-prefix=lib/fasttext/",
   "--system-header-prefix=lib/fmt/",
   "--system-header-prefix=lib/httplib/",
