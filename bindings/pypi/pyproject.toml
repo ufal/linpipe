@@ -26,6 +26,9 @@ classifiers = [
 ]
 requires-python = ">= 3.11"
 
+[project.scripts]
+linpipe = "linpipe.__main__:main"
+
 [project.urls]
 Homepage = "https://linpipe.org"
 Repository = "https://github.com/ufal/linpipe"
@@ -35,5 +38,5 @@ minimum-version = "build-system.requires"
 cmake.version = ">=3.21"
 build-dir = "build/{wheel_tag}"
 sdist.exclude = ["/venv/", ".gitignore"]
-sdist.include = ["/linpipe/__init__.py", "/linpipe/__init__.pyi", "/linpipe/py.typed", "/src/", "/CMakeLists.sources"]
+sdist.include = ["/linpipe/__init__.py", "/linpipe/__init__.pyi", "/linpipe/__main__.py", "/linpipe/py.typed", "/src/", "/CMakeLists.sources"]
 wheel.packages = ["linpipe"]

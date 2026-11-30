@@ -21,8 +21,8 @@ BINDING_C_FLAGS+=$(if $(findstring -gcc-,$(PLATFORM))$(findstring -clang-,$(PLAT
 BINDING_LD_FLAGS+=$(if $(filter win-vs-%,$(PLATFORM)),/LIBPATH:"$(shell $(PYTHON) -c "import os, sys; print(os.path.join(sys.base_exec_prefix, 'libs'))")")
 
 .PHONY: all swig
-all: $(BINDING_MODULE)
-swig: linpipe_python.cpp linpipe/__init__.py linpipe/__init__.pyi
+all: $(BINDING_MODULE) linpipe/__main__.py
+swig: linpipe_python.cpp linpipe/__init__.py linpipe/__init__.pyi linpipe/__main__.py
 
 $(call dynobj,linpipe_python) $(BINDING_MODULE): C_FLAGS:=$(BINDING_C_FLAGS)
 $(BINDING_MODULE): $(call dynobj,linpipe_python) $(BINDING_LINPIPE_OBJECTS)
@@ -34,6 +34,10 @@ linpipe_python.cpp linpipe/__init__.py linpipe/__init__.pyi &: linpipe_python.i 
 	@$(call mv,linpipe/linpipe.py,linpipe/__init__.py)
 	@$(call mv,linpipe/linpipe.pyi,linpipe/__init__.pyi)
 	$(PYTHON) pyi_signatures.py linpipe/__init__.pyi
+
+linpipe/__main__.py: linpipe_main.py
+	@$(call mkdir,linpipe)
+	@$(call cp,$<,$@)
 
 .PHONY: test
 test: $(BINDING_MODULE)
