@@ -7,7 +7,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-#include "operations/operation_description.h"
+#include "operations/operation_arguments.h"
 
 namespace linpipe {
 
@@ -19,8 +19,8 @@ bool is_operation(std::string_view token) {
 
 } // namespace
 
-std::vector<OperationDescription> OperationDescription::parse_descriptions(std::span<const std::string_view> tokens) {
-  std::vector<OperationDescription> descriptions;
+std::vector<OperationArguments> OperationArguments::parse_descriptions(std::span<const std::string_view> tokens) {
+  std::vector<OperationArguments> descriptions;
   bool only_positional = false;
 
   for (size_t i = 0; i < tokens.size(); i++) {
@@ -46,7 +46,7 @@ std::vector<OperationDescription> OperationDescription::parse_descriptions(std::
     if (descriptions.empty())
       throw LinPipeError("The pipeline must start with an operation, but found '{}'", token);
 
-    OperationDescription& description = descriptions.back();
+    OperationArguments& description = descriptions.back();
 
     if (token == "--") {
       only_positional = true;
@@ -75,7 +75,7 @@ std::vector<OperationDescription> OperationDescription::parse_descriptions(std::
   return descriptions;
 }
 
-std::vector<std::string> OperationDescription::tokenize(std::string_view description) {
+std::vector<std::string> OperationArguments::tokenize(std::string_view description) {
   std::vector<std::string> tokens;
   std::string token;
   bool in_token = false;
