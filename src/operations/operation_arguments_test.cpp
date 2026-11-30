@@ -8,17 +8,17 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "lib/doctest/doctest.h"
-#include "operations/operation_description.h"
+#include "operations/operation_arguments.h"
 
 namespace linpipe {
 
 namespace {
 
-std::vector<OperationDescription> parse(std::initializer_list<std::string_view> tokens) {
-  return OperationDescription::parse_descriptions(std::span<const std::string_view>(tokens.begin(), tokens.size()));
+std::vector<OperationArguments> parse(std::initializer_list<std::string_view> tokens) {
+  return OperationArguments::parse_descriptions(std::span<const std::string_view>(tokens.begin(), tokens.size()));
 }
 
-void check_description(const OperationDescription& description, std::string_view operation,
+void check_description(const OperationArguments& description, std::string_view operation,
                        const std::vector<std::string>& args, const std::vector<std::pair<std::string, std::string>>& kwargs) {
   CHECK(description.operation == operation);
   CHECK(description.args == args);
@@ -32,7 +32,7 @@ void check_description(const OperationDescription& description, std::string_view
 
 } // namespace
 
-TEST_CASE("OperationDescription::parse_descriptions") {
+TEST_CASE("OperationArguments::parse_descriptions") {
   SUBCASE("parses empty token list") {
     CHECK(parse({}).empty());
   }
@@ -123,49 +123,49 @@ TEST_CASE("OperationDescription::parse_descriptions") {
   }
 }
 
-TEST_CASE("OperationDescription::tokenize") {
+TEST_CASE("OperationArguments::tokenize") {
   using Tokens = std::vector<std::string>;
 
   SUBCASE("tokenizes empty and whitespace-only description") {
-    CHECK(OperationDescription::tokenize("").empty());
-    CHECK(OperationDescription::tokenize(" \t\n\r ").empty());
+    CHECK(OperationArguments::tokenize("").empty());
+    CHECK(OperationArguments::tokenize(" \t\n\r ").empty());
   }
 
   SUBCASE("splits on any whitespace") {
-    CHECK(OperationDescription::tokenize("  -load\t--format\ntext\r\ntest.in ") == Tokens{"-load", "--format", "text", "test.in"});
+    CHECK(OperationArguments::tokenize("  -load\t--format\ntext\r\ntest.in ") == Tokens{"-load", "--format", "text", "test.in"});
   }
 
   SUBCASE("groups quoted whitespace into one token") {
-    CHECK(OperationDescription::tokenize("-load \"/tmp/my file.txt\"") == Tokens{"-load", "/tmp/my file.txt"});
+    CHECK(OperationArguments::tokenize("-load \"/tmp/my file.txt\"") == Tokens{"-load", "/tmp/my file.txt"});
   }
 
   SUBCASE("handles quotes inside a token") {
-    CHECK(OperationDescription::tokenize("--title=\"a b\" a\"b c\"d") == Tokens{"--title=a b", "ab cd"});
+    CHECK(OperationArguments::tokenize("--title=\"a b\" a\"b c\"d") == Tokens{"--title=a b", "ab cd"});
   }
 
   SUBCASE("handles escapes inside and outside quotes") {
     auto description = R"("say \"hi\"" "a\\b" a\"b)"sv;  // factored-out to sidestep VC++ escaped-strings-in-stringize bug
-    CHECK(OperationDescription::tokenize(description) == Tokens{"say \"hi\"", "a\\b", "a\"b"});
+    CHECK(OperationArguments::tokenize(description) == Tokens{"say \"hi\"", "a\\b", "a\"b"});
   }
 
   SUBCASE("keeps other backslashes literal") {
     auto description = R"(C:\dir "C:\dir" C:\dir\)"sv;  // factored-out to sidestep VC++ escaped-strings-in-stringize bug
-    CHECK(OperationDescription::tokenize(description) == Tokens{"C:\\dir", "C:\\dir", "C:\\dir\\"});
+    CHECK(OperationArguments::tokenize(description) == Tokens{"C:\\dir", "C:\\dir", "C:\\dir\\"});
   }
 
   SUBCASE("keeps empty quoted tokens") {
-    CHECK(OperationDescription::tokenize("\"\" a \"\"") == Tokens{"", "a", ""});
+    CHECK(OperationArguments::tokenize("\"\" a \"\"") == Tokens{"", "a", ""});
   }
 
   SUBCASE("groups single-quoted whitespace into one token") {
-    CHECK(OperationDescription::tokenize("-load '/tmp/my file.txt'") == Tokens{"-load", "/tmp/my file.txt"});
+    CHECK(OperationArguments::tokenize("-load '/tmp/my file.txt'") == Tokens{"-load", "/tmp/my file.txt"});
   }
 }
 
-TEST_CASE("OperationDescription tokenize + parse_descriptions") {
-  auto tokens = OperationDescription::tokenize(R"(-load "/tmp/my file.txt" --title "a -b" -save --title="c -d" out.txt)");
+TEST_CASE("OperationArguments tokenize + parse_descriptions") {
+  auto tokens = OperationArguments::tokenize(R"(-load "/tmp/my file.txt" --title "a -b" -save --title="c -d" out.txt)");
   std::vector<std::string_view> views(tokens.begin(), tokens.end());
-  auto descriptions = OperationDescription::parse_descriptions(views);
+  auto descriptions = OperationArguments::parse_descriptions(views);
   REQUIRE(descriptions.size() == 2);
   check_description(descriptions[0], "load", {"/tmp/my file.txt"}, {{"title", "a -b"}});
   check_description(descriptions[1], "save", {"out.txt"}, {{"title", "c -d"}});
