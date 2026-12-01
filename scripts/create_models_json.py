@@ -30,7 +30,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA_DIRS = [ROOT / "assets" / "schemas", ROOT / "models" / "schemas"]
 
 # The model.json keys copied to the index entries, in this order.
-ENTRY_KEYS = ["name", "timestamp", "url", "class", "languages", "operations", "requirements"]
+ENTRY_KEYS = ["name", "timestamp", "url", "class", "operations", "languages", "requirements"]
 
 
 def create_validator(schema_name: str):

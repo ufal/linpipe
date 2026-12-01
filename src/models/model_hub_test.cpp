@@ -29,9 +29,9 @@ TEST_CASE("ModelHub locates and loads models") {
   CHECK(json_get_array(hub.models_json(), "entries").size() == 2);
 
   // Unmatched selectors need only the model index. Every selector must match: the name
-  // as a case-insensitive prefix, languages and operations as any element of their lists.
+  // as a case-insensitive prefix, operations and languages as any element of their lists.
   for (const auto* name : {"nonexistent", "model", "name=test_model_x", "test_model:language=de",
-                           "language=en:operation=other", "test_model:language=en:language=de"})
+                           "operation=other:language=en", "test_model:language=en:language=de"})
     CHECK_THROWS_WITH_AS(hub.get_model(name), doctest::Contains("No model matches"), LinPipeError);
   CHECK_THROWS_WITH_AS(hub.get_model("test_model:unknown=key"), doctest::Contains("unknown"), LinPipeError);
   CHECK(!std::filesystem::exists(model_dir));
@@ -41,11 +41,11 @@ TEST_CASE("ModelHub locates and loads models") {
 
   install_test_model(dir.path());
 
-  // Already downloaded: the verbatim name, and selectors with a name prefix, languages, and operations.
+  // Already downloaded: the verbatim name, and selectors with a name prefix, operations, and languages.
   CHECK(hub.get_model(TestModel::MODEL_NAME));
-  for (const auto* name : {"test", "test_model", "name=test_model", "language=en", "operation=test_operation",
-                           "test_model:language=en", "language=en:operation=test_operation",
-                           "name=test:language=en:operation=test_operation"})
+  for (const auto* name : {"test", "test_model", "name=test_model", "operation=test_operation", "language=en",
+                           "test_model:language=en", "operation=test_operation:language=en",
+                           "name=test:operation=test_operation:language=en"})
     CHECK(hub.get_model(name));
 
   // The language is any code or name.
@@ -64,7 +64,7 @@ TEST_CASE("ModelHub locates and loads models") {
   CHECK_THROWS_WITH_AS(hub.get_model("test_no_files"), doctest::Contains("offline"), LinPipeError);
 
   install_test_model(dir.path(), TestNoFilesModel::MODEL_NAME);
-  for (const auto* name : {"test_no_files", "language=de", "language=German", "operation=test_no_files_operation"}) {
+  for (const auto* name : {"test_no_files", "operation=test_no_files_operation", "language=de", "language=German"}) {
     auto model = hub.get_model<TestNoFilesModel>(name);
     CHECK(model->dir() == dir.path() / TestNoFilesModel::MODEL_NAME);
     CHECK(model->content() == TestNoFilesModel::CONTENT);

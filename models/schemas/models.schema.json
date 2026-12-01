@@ -16,8 +16,8 @@
             "type": "string",
             "minLength": 1
           },
-          "languages": {
-            "description": "Languages the model supports.",
+          "operations": {
+            "description": "Kinds of operations the model can respond to.",
             "type": "array",
             "items": {
               "type": "string",
@@ -26,8 +26,8 @@
             "uniqueItems": true,
             "minItems": 1
           },
-          "operations": {
-            "description": "Kinds of operations the model can respond to.",
+          "languages": {
+            "description": "Languages the model supports.",
             "type": "array",
             "items": {
               "type": "string",
