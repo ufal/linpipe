@@ -23,16 +23,16 @@
             "type": "string",
             "minLength": 1
           },
-          "url": {
-            "description": "The URL of the config file.",
-            "type": "string",
-            "format": "uri"
-          },
           "timestamp": {
             "description": "When the asset config was generated (ISO 8601 date-time).",
             "type": "string",
             "format": "date-time",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+          },
+          "url": {
+            "description": "The URL of the config file.",
+            "type": "string",
+            "format": "uri"
           },
           "requirements": {
             "description": "Names of other assets that this asset depends on.",
@@ -45,7 +45,7 @@
             "default": []
           }
         },
-        "required": ["name", "url", "timestamp"]
+        "required": ["name", "timestamp", "url"]
       }
     }
   },
