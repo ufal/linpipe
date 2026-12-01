@@ -14,10 +14,6 @@
 #include "utils/json_utils.h"
 #include "utils/path_utf8.h"
 
-// Model classes created by ModelHub
-#include "models/test_models/test_model.h"
-#include "models/test_models/test_no_files_model.h"
-
 namespace linpipe {
 
 namespace {
@@ -96,13 +92,6 @@ std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
   if (auto model = create_model(model_class, model_dir, std::move(config), std::move(requirements)))
     return model;
   throw LinPipeError("Model {} has an unknown class {}", name, model_class);
-}
-
-std::unique_ptr<Model> ModelHub::create_model(std::string_view model_class, const std::filesystem::path& dir,
-                                              Json config, Model::Requirements requirements) {
-  if (model_class == "TestModel") return std::make_unique<TestModel>(dir, std::move(config), std::move(requirements));
-  if (model_class == "TestNoFilesModel") return std::make_unique<TestNoFilesModel>(dir, std::move(config), std::move(requirements));
-  return nullptr;
 }
 
 } // namespace linpipe
