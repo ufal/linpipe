@@ -7,6 +7,8 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+include ../../scripts/Makefile.python
+
 .PHONY: all
 all:
 
@@ -26,13 +28,13 @@ sources:
 
 .PHONY: sdist wheel
 sdist: prepare
-	python3 -m build --sdist
+	venv/bin/python -m build --sdist
 wheel: prepare
-	python3 -m build --wheel
+	venv/bin/python -m build --wheel
 
 .PHONY: venv einstall
 venv:
-	[ -d venv/ ] || python3 -m venv venv
+	[ -d venv/ ] || $(PYTHON) -m venv venv
 	venv/bin/pip install scikit-build-core ninja build
 einstall: prepare
 	venv/bin/pip install --no-build-isolation -Ceditable.rebuild=true -ve .

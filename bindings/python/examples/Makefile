@@ -8,7 +8,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 TARGETS = linpipe_version linpipe_layers linpipe_document
-PYTHON ?= $(if $(filter Windows_NT,$(OS)),python,python3)
+include ../../../scripts/Makefile.python
 export PYTHONPATH := ..
 
 .PHONY: test

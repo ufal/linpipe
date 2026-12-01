@@ -14,7 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: pipx install swig==4.5.1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
       - run: make -C bindings/pypi prepare
       - run: pipx run build --sdist
         working-directory: bindings/pypi
