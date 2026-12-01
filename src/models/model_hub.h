@@ -12,7 +12,6 @@
 #include "common.h"
 #include "lib/json/json.h"
 #include "models/asset_downloader.h"
-#include "models/asset_model.h"
 #include "models/model.h"
 #include "utils/demangled_class_name.h"
 
@@ -32,13 +31,9 @@ class ModelHub {
   const Json& models_json() { return asset_downloader_.assets_json(); }
 
  private:
-  // The class of the model without assets known to the binary by the given model name, or an empty view.
-  static std::string_view no_asset_model_class(std::string_view name);
-
-  // Both return nullptr if the class is not known to them.
-  static std::unique_ptr<Model> create_no_asset_model(std::string_view model_class);
-  static std::unique_ptr<AssetModel> create_asset_model(std::string_view model_class, const std::filesystem::path& dir,
-                                                        Json config, AssetModel::Requirements requirements);
+  // Create a model of the given class, or return nullptr if the class is unknown.
+  static std::unique_ptr<Model> create_model(std::string_view model_class, const std::filesystem::path& dir,
+                                             Json config, Model::Requirements requirements);
 
   // TODO: Replace with real model repo once created
   static constexpr std::string_view default_models_json_url_ = "https://huggingface.co/ufal/linpipe/resolve/main/models.json";

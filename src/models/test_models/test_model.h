@@ -13,11 +13,11 @@
 
 #include "common.h"
 #include "lib/json/json.h"
-#include "models/asset_model.h"
+#include "models/model.h"
 
 namespace linpipe {
 
-class TestModel : public AssetModel {
+class TestModel : public Model {
  public:
   static constexpr std::string_view MODEL_NAME = "test_model-en-261005";
   static constexpr std::string_view DATA_FILE = "test_model.txt";

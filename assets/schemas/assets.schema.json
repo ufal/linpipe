@@ -24,7 +24,7 @@
             "minLength": 1
           },
           "url": {
-            "description": "The URL of the config file, missing for assets without files.",
+            "description": "The URL of the config file.",
             "type": "string",
             "format": "uri"
           },
@@ -45,7 +45,7 @@
             "default": []
           }
         },
-        "required": ["name", "timestamp"]
+        "required": ["name", "url", "timestamp"]
       }
     }
   },
