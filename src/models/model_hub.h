@@ -31,7 +31,8 @@ class ModelHub {
   const Json& models_json() { return asset_downloader_.assets_json(); }
 
  private:
-  // Create a model of the given class, or return nullptr if the class is unknown.
+  // Create a model of the given class, or return nullptr if the class is unknown. Implemented
+  // in model_hub_factory.cpp, which is the only place where all model classes are listed.
   static std::unique_ptr<Model> create_model(std::string_view model_class, const std::filesystem::path& dir,
                                              Json config, Model::Requirements requirements);
 
