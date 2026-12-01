@@ -230,7 +230,7 @@ def index_page(operations: list[dict]) -> str:
         "# Operations",
         "",
         "A LinPipe pipeline is a sequence of the following operations; see the",
-        "[pipeline description](../get_started/pipeline_description.md) for the syntax.",
+        "[pipeline description](../user_manual/pipeline_description.md) for the syntax.",
         "",
         "| Operation | Description |",
         "| --------- | ----------- |",
