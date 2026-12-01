@@ -20,7 +20,10 @@ nav = [
       { "Tutorial1" = "..." }, { "Tutorial2" = "..." },
     ] },
   ] },
-  { "User Manual" = "user_manual/" },
+  { "User Manual" = [
+    "user_manual/index.md",
+    "user_manual/pipeline_description.md",
+  ] },
   { "Operations" = "operations/" },
   { "Models" = [
     "models/index.md",
