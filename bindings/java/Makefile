@@ -27,9 +27,9 @@ $(call dynobj,linpipe_java) $(BINDING_MODULE): C_FLAGS:=$(BINDING_C_FLAGS)
 $(BINDING_MODULE): $(call dynobj,linpipe_java) $(BINDING_LINPIPE_OBJECTS)
 	$(call link_dynlib,$@,$^,$(BINDING_LD_FLAGS))
 
-linpipe_java.cpp: linpipe_java.i $(wildcard ../linpipe/*.i) LinPipeError.java
+linpipe_java.cpp: linpipe_java.i $(wildcard ../linpipe/*.i) LinPipeError.java | $(SCRIPTS_VENV)
 	@$(call mkdir,cz/cuni/mff/ufal/linpipe)
-	swig $(SWIG_FLAGS) -java -package cz.cuni.mff.ufal.linpipe -outdir $(call platform_name,cz/cuni/mff/ufal/linpipe) -o $@ $<
+	$(SWIG) $(SWIG_FLAGS) -java -package cz.cuni.mff.ufal.linpipe -outdir $(call platform_name,cz/cuni/mff/ufal/linpipe) -o $@ $<
 	@$(call cp,LinPipeError.java,cz/cuni/mff/ufal/linpipe/LinPipeError.java)
 
 linpipe.jar: linpipe_java.cpp

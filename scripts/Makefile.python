@@ -1,0 +1,36 @@
+# This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+#
+# Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+# of Mathematics and Physics, Charles University in Prague, Czech Republic.
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+# Python-related variables shared by LinPipe Makefiles:
+# - PYTHON: the Python interpreter used for building the Python bindings,
+#   running their tests, and creating virtual environments;
+# - SCRIPTS_PYTHON: the Python interpreter of the scripts venv, used for running
+#   the LinPipe utility scripts;
+# - SWIG: the swig binary from the scripts venv.
+# Rules using SCRIPTS_PYTHON or SWIG should have an order-only prerequisite
+# $(SCRIPTS_VENV), which creates the venv and installs requirements.txt in it.
+# When the cmd shell is used (only with Makefile.builtem), the commands are
+# converted to use backslashes, which cmd requires.
+
+PYTHON ?= $(if $(filter Windows_NT,$(OS)),python,python3)
+
+SCRIPTS_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+SCRIPTS_VENV := $(SCRIPTS_DIR)/venv/.requirements_installed
+scripts_venv_command = $(call scripts_shell_path,$(SCRIPTS_DIR)/venv/$(if $(filter Windows_NT,$(OS)),Scripts/$(1).exe,bin/$(1)))
+scripts_shell_path = $(if $(filter cmd,$(PLATFORM_SHELL)),$(subst /,\,$(1)),$(1))
+
+SCRIPTS_PYTHON ?= $(call scripts_venv_command,python)
+SWIG ?= $(call scripts_venv_command,swig)
+
+SCRIPTS_SAVED_DEFAULT_GOAL := $(.DEFAULT_GOAL)
+$(SCRIPTS_VENV): $(SCRIPTS_DIR)/requirements.txt
+	$(PYTHON) -m venv $(SCRIPTS_DIR)/venv
+	$(SCRIPTS_PYTHON) -m pip install -r $<
+	$(SCRIPTS_PYTHON) -c "open('$@', 'w').close()"
+.DEFAULT_GOAL := $(SCRIPTS_SAVED_DEFAULT_GOAL)

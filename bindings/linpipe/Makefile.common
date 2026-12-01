@@ -11,6 +11,7 @@ CPP_STANDARD = c++20
 LINPIPE_SRC = ../../src
 include ../../src/Makefile.builtem
 include ../../src/Makefile.include
+include ../../scripts/Makefile.python
 
 SWIG_FLAGS+=-O -c++ -outcurrentdir
 BINDING_C_FLAGS:=$(filter-out $(default_warnings) $(treat_warnings_as_errors),$(C_FLAGS))

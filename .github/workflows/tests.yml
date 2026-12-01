@@ -9,6 +9,8 @@ on:
     paths:
       - 'src/**'
       - 'bindings/**'
+      - 'scripts/Makefile.python'
+      - 'scripts/requirements.txt'
       - '.github/workflows/tests.yml'
 
 jobs:
@@ -155,9 +157,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Install SWIG
-        run: pipx install swig==4.5.1
 
       - name: Python bindings
         run: make PLATFORM=${{ matrix.platform }} -j4 all test

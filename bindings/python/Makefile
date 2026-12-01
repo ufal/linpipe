@@ -9,7 +9,6 @@
 
 include ../linpipe/Makefile.common
 
-PYTHON ?= $(if $(filter win-%,$(PLATFORM)),python,python3)
 ifndef PYTHON_INCLUDE
   PYTHON_INCLUDE := $(shell $(PYTHON) -c "import sysconfig; print(sysconfig.get_path('include'))")
 endif
@@ -28,12 +27,12 @@ $(call dynobj,linpipe_python) $(BINDING_MODULE): C_FLAGS:=$(BINDING_C_FLAGS)
 $(BINDING_MODULE): $(call dynobj,linpipe_python) $(BINDING_LINPIPE_OBJECTS)
 	$(call link_dynlib,$@,$^,$(BINDING_LD_FLAGS))
 
-linpipe_python.cpp linpipe/__init__.py linpipe/__init__.pyi &: linpipe_python.i $(wildcard *.i ../linpipe/*.i) pyi_signatures.py
+linpipe_python.cpp linpipe/__init__.py linpipe/__init__.pyi &: linpipe_python.i $(wildcard *.i ../linpipe/*.i) pyi_signatures.py | $(SCRIPTS_VENV)
 	@$(call mkdir,linpipe)
-	swig $(SWIG_FLAGS) -python -outdir linpipe -o linpipe_python.cpp -builtin -pyi -typehints -doxygen -features doxygen:notranslate $<
+	$(SWIG) $(SWIG_FLAGS) -python -outdir linpipe -o linpipe_python.cpp -builtin -pyi -typehints -doxygen -features doxygen:notranslate $<
 	@$(call mv,linpipe/linpipe.py,linpipe/__init__.py)
 	@$(call mv,linpipe/linpipe.pyi,linpipe/__init__.pyi)
-	$(PYTHON) pyi_signatures.py linpipe/__init__.pyi
+	$(SCRIPTS_PYTHON) pyi_signatures.py linpipe/__init__.pyi
 
 linpipe/__main__.py: linpipe_main.py
 	@$(call mkdir,linpipe)

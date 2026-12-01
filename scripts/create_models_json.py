@@ -18,7 +18,7 @@ the newest to the oldest (and then by name), the index timestamp is the newest
 entry timestamp, and the resulting index is validated against models.schema.json.
 
 The validation requires the scripts virtual environment, so run this script
-using `scripts/venv/bin/python` (create the venv with `scripts/create_scripts_venv`).
+using `scripts/venv/bin/python` (create the venv with `make -C scripts venv`).
 """
 
 import argparse
@@ -39,7 +39,7 @@ def create_validator(schema_name: str):
         import referencing
     except ImportError:
         sys.exit("The jsonschema package is required; run this script using scripts/venv/bin/python"
-                 " (create the venv with scripts/create_scripts_venv)")
+                 " (create the venv with make -C scripts venv)")
 
     schemas = {}
     for schema_dir in SCHEMA_DIRS:

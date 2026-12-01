@@ -1,0 +1,4 @@
+zensical
+markdown-exec
+mkdocstrings-python
+black

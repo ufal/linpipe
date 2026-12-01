@@ -1,0 +1,4 @@
+check-jsonschema
+jsonschema
+referencing
+swig==4.5.1
