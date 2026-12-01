@@ -2,6 +2,6 @@
   "timestamp": "2026-10-05T12:00:00Z",
   "entries": [
     {"name": "test_model-en-261005", "url": "https://raw.githubusercontent.com/ufal/linpipe/master/src/models/test_models/test_model_repo/test_model-en-261005/model.json", "timestamp": "2026-10-05T12:00:00Z", "class": "TestModel", "languages": ["en"], "operations": ["test_operation"]},
-    {"name": "test_no_asset_model-261005", "timestamp": "2026-10-05T12:00:00Z", "class": "TestNoAssetModel", "languages": ["de"], "operations": ["test_no_asset_operation"]}
+    {"name": "test_no_files_model-261005", "url": "https://raw.githubusercontent.com/ufal/linpipe/master/src/models/test_models/test_model_repo/test_no_files_model-261005/model.json", "timestamp": "2026-10-05T12:00:00Z", "class": "TestNoFilesModel", "languages": ["de"], "operations": ["test_no_files_operation"]}
   ]
 }

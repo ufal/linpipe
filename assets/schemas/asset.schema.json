@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://linpipe.org/schemas/asset.schema.json",
   "title": "LinPipe Asset",
-  "description": "Fields shared by every LinPipe asset (models, libraries, ...). An asset with files is downloadable; an asset without files is provided by LinPipe itself and has no 'url'.",
+  "description": "Fields shared by every LinPipe asset (models, libraries, ...). Every asset is downloadable, consisting of this config and optionally further files.",
   "type": "object",
   "properties": {
     "name": {
@@ -11,7 +11,7 @@
       "minLength": 1
     },
     "url": {
-      "description": "The URL of this config file. It is present exactly when the asset has files.",
+      "description": "The URL of this config file.",
       "type": "string",
       "format": "uri"
     },
@@ -32,7 +32,7 @@
       "default": []
     },
     "files": {
-      "description": "Files that belong to the asset, usually a single archive to download and decompress. Missing for assets without files.",
+      "description": "Files that belong to the asset, usually a single archive to download and decompress; an asset without files can omit it.",
       "type": "array",
       "items": {
         "type": "object",
@@ -66,9 +66,5 @@
       }
     }
   },
-  "required": ["name", "timestamp"],
-  "dependentRequired": {
-    "url": ["files"],
-    "files": ["url"]
-  }
+  "required": ["name", "url", "timestamp"]
 }

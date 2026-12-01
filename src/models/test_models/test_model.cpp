@@ -15,7 +15,7 @@
 namespace linpipe {
 
 TestModel::TestModel(std::filesystem::path dir, Json config, Requirements requirements)
-    : AssetModel(std::move(dir), std::move(config), std::move(requirements)) {
+    : Model(std::move(dir), std::move(config), std::move(requirements)) {
   auto path = this->dir() / DATA_FILE;
   InputStream file(path);
   content_.assign(std::istreambuf_iterator<char>(file), {});

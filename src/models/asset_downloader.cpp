@@ -165,7 +165,9 @@ void AssetDownloader::download_asset(std::string_view asset_name) {
   }
   auto json = json_parse_path(json_path);
 
-  // Download all files of the asset.
+  // Download all files of the asset, if any.
+  if (!json.contains("files"))
+    return;
   for (auto& file : json_get_array(json, "files")) {
     auto url = json_extract<std::string>(file, "url");
     auto file_path = asset_dir / allow_only_simple_filename(json_extract<std::filesystem::path>(file, "name"));
@@ -263,6 +265,8 @@ std::optional<std::filesystem::path> AssetDownloader::get_single_downloaded_asse
     return std::nullopt;
 
   auto json = json_parse_path(json_path);
+  if (!json.contains("files"))
+    return asset_dir;
   for (auto& file : json_get_array(json, "files")) {
     auto file_name = allow_only_simple_filename(json_extract<std::filesystem::path>(file, "name"));
     auto file_path = asset_dir / file_name;

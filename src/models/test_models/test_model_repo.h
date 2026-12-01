@@ -35,13 +35,15 @@ inline void install_test_models_json(const std::filesystem::path& models_dir) {
 
 // Installs the test model to models_dir/name, as an AssetDownloader would download it.
 inline void install_test_model(const std::filesystem::path& models_dir, std::string_view name = TestModel::MODEL_NAME) {
-  auto source = test_model_repo() / path_from_utf8(TestModel::MODEL_NAME);
+  auto source = test_model_repo() / path_from_utf8(name);
   auto target = models_dir / path_from_utf8(name);
   std::filesystem::create_directories(target);
   std::filesystem::copy_file(source / "model.json", target / "model.json");
 
   // The repository file is the last component of its URL, decompressed when needed.
   auto model_json = json_parse_path(source / "model.json");
+  if (!model_json.contains("files"))
+    return;
   for (const auto& file : json_get_array(model_json, "files")) {
     const auto& url = json_get<const std::string&>(file, "url");
     auto compression = file.contains("compression") ? json_get<std::string>(file, "compression") : std::string();

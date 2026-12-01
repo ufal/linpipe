@@ -74,7 +74,7 @@ def load_entry(path: pathlib.Path, models_dir: pathlib.Path, validator) -> dict:
     name = config["name"]
     if name != path.parent.name:
         sys.exit(f"The model name {name} in {path} differs from its directory name")
-    if "url" in config and not config["url"].endswith(f"/{name}/model.json"):
+    if not config["url"].endswith(f"/{name}/model.json"):
         sys.exit(f"The url of {path} does not end with {name}/model.json")
 
     return {key: config[key] for key in ENTRY_KEYS if key in config}

@@ -10,15 +10,17 @@
 #pragma once
 
 #include "common.h"
+#include "lib/json/json.h"
 #include "models/model.h"
 
 namespace linpipe {
 
-class TestNoAssetModel : public Model {
+class TestNoFilesModel : public Model {
  public:
-  static constexpr std::string_view CONTENT = "TestNoAssetModel content";
+  static constexpr std::string_view MODEL_NAME = "test_no_files_model-261005";
+  static constexpr std::string_view CONTENT = "TestNoFilesModel content";
 
-  TestNoAssetModel();
+  TestNoFilesModel(std::filesystem::path dir, Json config, Requirements requirements = {});
 
   const std::string& content() const { return content_; }
 

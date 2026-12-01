@@ -11,7 +11,7 @@
 #include "models/model_hub.h"
 #include "models/test_models/test_model.h"
 #include "models/test_models/test_model_repo.h"
-#include "models/test_models/test_no_asset_model.h"
+#include "models/test_models/test_no_files_model.h"
 #include "utils/path_utf8.h"
 #include "utils/test_utils.h"
 
@@ -58,26 +58,17 @@ TEST_CASE("ModelHub locates and loads models") {
   CHECK(test_model->content() == TestModel::DATA_CONTENT);
 
   // The model of a different class is rejected.
-  CHECK_THROWS_AS(hub.get_model<TestNoAssetModel>("test_model"), LinPipeError);
+  CHECK_THROWS_AS(hub.get_model<TestNoFilesModel>("test_model"), LinPipeError);
 
-  // An index entry without a URL needs no download; these selectors are resolved only through the index.
-  for (const auto* name : {"test_no_asset", "language=de", "language=German", "operation=test_no_asset_operation"})
-    CHECK(hub.get_model<TestNoAssetModel>(name)->content() == TestNoAssetModel::CONTENT);
-}
+  // A model without files still needs its model.json to be downloaded.
+  CHECK_THROWS_WITH_AS(hub.get_model("test_no_files"), doctest::Contains("offline"), LinPipeError);
 
-TEST_CASE("ModelHub creates a model without assets from its model name alone") {
-  TempDir dir("linpipe_model_hub_test");
-  EnvGuard models_dir("LINPIPE_MODELS_DIR", dir.path());
-  EnvGuard offline("LINPIPE_OFFLINE", "1");
-  ModelHub hub(TestModel::TEST_MODELS_JSON_URL);
-
-  // No model index is needed; offline, none is available in the empty models directory.
-  for (const auto* name : {"test_no_asset_model", "TEST_NO_ASSET_MODEL-261005"})
-    CHECK(hub.get_model<TestNoAssetModel>(name)->content() == TestNoAssetModel::CONTENT);
-
-  // Other selectors matching the model need the index.
-  for (const auto* name : {"test_no_asset", "name=test_no_asset_model", "language=de"})
-    CHECK_THROWS_AS(hub.get_model(name), LinPipeError);
+  install_test_model(dir.path(), TestNoFilesModel::MODEL_NAME);
+  for (const auto* name : {"test_no_files", "language=de", "language=German", "operation=test_no_files_operation"}) {
+    auto model = hub.get_model<TestNoFilesModel>(name);
+    CHECK(model->dir() == dir.path() / TestNoFilesModel::MODEL_NAME);
+    CHECK(model->content() == TestNoFilesModel::CONTENT);
+  }
 }
 
 } // namespace linpipe
