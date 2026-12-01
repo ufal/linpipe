@@ -3,8 +3,8 @@
   "timestamp": "2026-10-05T12:00:00Z",
   "url": "https://raw.githubusercontent.com/ufal/linpipe/master/src/models/test_models/test_model_repo/test_model-en-261005/model.json",
   "class": "TestModel",
-  "languages": ["en"],
   "operations": ["test_operation"],
+  "languages": ["en"],
   "files": [
     {
       "name": "README.md",

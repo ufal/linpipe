@@ -29,9 +29,9 @@ bool any_element_matches(const Json& entry, std::string_view key, const Selector
 bool matches_selector(const Json& entry, const Selector& selector) {
   if (selector.key.empty() || selector.key == "name")
     return selector.matches(json_get<const std::string&>(entry, "name"), /*prefix_match=*/true);
-  if (selector.key == "language") return any_element_matches(entry, "languages", selector);
   if (selector.key == "operation") return any_element_matches(entry, "operations", selector);
-  throw LinPipeError{"Unknown model selector key '{}'; the supported ones are 'name', 'language', and 'operation'", selector.key};
+  if (selector.key == "language") return any_element_matches(entry, "languages", selector);
+  throw LinPipeError{"Unknown model selector key '{}'; the supported ones are 'name', 'operation', and 'language'", selector.key};
 }
 
 } // namespace
