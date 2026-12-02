@@ -32,6 +32,8 @@ class Layer {
 
   virtual ~Layer() = default;
 
+  // Create an empty layer of the given type. Implemented in layer_factory.cpp, which is
+  // the only place where all layer types are listed.
   static std::unique_ptr<Layer> create(std::string_view type, std::string_view name = {});
   // The references to other layers are resolved using the document, which is required only when there are any.
   static std::unique_ptr<Layer> create_from_json(Json& json, const Document* document = nullptr);

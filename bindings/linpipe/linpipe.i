@@ -21,6 +21,9 @@
 #define LINPIPE_STRING_VIEW std::string
 #endif
 
+// Signed indices (allowing negative values counting from the end) are 64-bit integers in all languages.
+%apply long long { ptrdiff_t };
+
 // Allow keyword arguments.
 %feature("kwargs");
 
@@ -114,11 +117,15 @@ static std::string linpipe_error_message() {
 LINPIPE_VECTOR(Strings, std::string, str, "A vector of strings.");
 
 // Views and layers refer to each other, so their factories precede both.
-LINPIPE_FACTORY(View, PlainTextView);
+LINPIPE_FACTORY(View, PlainTextView, TokensView);
 %typemap(pytyping) View*, View&, const View*, const View& "View";
-LINPIPE_FACTORY(Layer, PlainTextLayer);
+LINPIPE_FACTORY(Layer, PlainTextLayer, TokensLayer);
 %typemap(pytyping) Layer*, Layer&, const Layer*, const Layer& "Layer";
 %typemap(pytyping) const Layer* View::layer "Layer | None";
+
+%include "linpipe_range.i"
+%typemap(pytyping) Range* token_range "Range | None";
+%typemap(pytyping) const Range* range "Range | None";
 
 %include "linpipe_views.i"
 %include "linpipe_layers.i"

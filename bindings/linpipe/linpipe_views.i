@@ -10,6 +10,7 @@
 %{
 #include "core/view.h"
 #include "views/plain_text_view.h"
+#include "views/tokens_view.h"
 %}
 
 /**
@@ -44,4 +45,52 @@ class PlainTextView : public View {
    Returns:
      the text of the underlying layer.*/
   virtual LINPIPE_STRING_VIEW text() const = 0;
+};
+
+/**
+ A view providing tokens.*/
+class TokensView : public View {
+ public:
+  /**
+   Return the number of tokens.
+
+   Returns:
+     the number of tokens of the underlying layer.*/
+  virtual size_t num_tokens() const = 0;
+
+  /**
+   Return the token at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the token.
+
+   Returns:
+     the token at the given index.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  virtual LINPIPE_STRING_VIEW token(ptrdiff_t index) const = 0;
+
+  %newobject token_range;
+  %extend {
+    /**
+     Return the range of the token at the given index.
+
+     Negative indices count from the end.
+
+     Args:
+       index: the index of the token.
+
+     Returns:
+       the range of the token in bytes of the plain text, or `None` if the token has no range.
+
+     Raises:
+       LinPipeError: if the index is out of range.*/
+    Range* token_range(ptrdiff_t index) const {
+      auto range = $self->token_range(index);
+      return range ? new Range(*range) : nullptr;
+    }
+  }
 };

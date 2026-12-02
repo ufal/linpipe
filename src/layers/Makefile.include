@@ -8,5 +8,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 LINPIPE_OBJECTS += layers/plain_text_layer
+LINPIPE_OBJECTS += layers/tokens_layer
 
 LINPIPE_TESTS += layers/plain_text_layer_test
+LINPIPE_TESTS += layers/tokens_layer_test
