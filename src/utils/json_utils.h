@@ -15,6 +15,7 @@
 #include <type_traits>
 
 #include "common.h"
+#include "core/range.h"
 #include "lib/json/json.h"
 #include "utils/path_utf8.h"
 
@@ -213,6 +214,15 @@ struct JsonExtractor<std::filesystem::path> {
 };
 
 template<typename T>
+struct JsonExtractor<std::optional<T>> {
+  template<typename J>
+  static std::optional<T> convert(J& json, const JsonExtractorPath& path, std::source_location location) {
+    if (json.is_null()) return std::nullopt;
+    return JsonExtractor<T>::convert(json, path, location);
+  }
+};
+
+template<typename T>
 struct JsonExtractor<std::vector<T>> {
   template<typename J>
   static std::vector<T> convert(J& json, const JsonExtractorPath& path, std::source_location location) {
@@ -238,6 +248,14 @@ struct JsonExtractor<std::pair<T, U>> {
     return {
       JsonExtractor<T>::convert(json[0], JsonExtractorPath{&path, 0}, location),
       JsonExtractor<U>::convert(json[1], JsonExtractorPath{&path, 1}, location)};
+  }
+};
+
+template<>
+struct JsonExtractor<Range> {
+  static Range convert(const Json& json, const JsonExtractorPath& path, std::source_location location) {
+    auto [start, end] = JsonExtractor<std::pair<size_t, size_t>>::convert(json, path, location);
+    return {start, end};
   }
 };
 
