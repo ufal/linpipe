@@ -32,40 +32,46 @@ TEST_CASE("ModelHub locates and loads models") {
   // as a case-insensitive prefix, operations and languages as any element of their lists.
   for (const auto* name : {"nonexistent", "model", "name=test_model_x", "test_model:language=de",
                            "operation=other:language=en", "test_model:language=en:language=de"})
-    CHECK_THROWS_WITH_AS(hub.get_model(name), doctest::Contains("No model matches"), LinPipeError);
-  CHECK_THROWS_WITH_AS(hub.get_model("test_model:unknown=key"), doctest::Contains("unknown"), LinPipeError);
+    CHECK_THROWS_WITH_AS(hub.get_canonical_name(name), doctest::Contains("No model matches"), LinPipeError);
+  CHECK_THROWS_WITH_AS(hub.get_canonical_name("test_model:unknown=key"), doctest::Contains("unknown"), LinPipeError);
+
+  // The verbatim name, and selectors with a name prefix, operations, and languages; the language is any code or name.
+  for (const auto* name : {"test_model-en-261005", "test", "test_model", "name=test_model", "operation=test_operation",
+                           "language=en", "test_model:language=en", "operation=test_operation:language=en",
+                           "name=test:operation=test_operation:language=en", "language=eng", "language=English",
+                           "test_model:language=ENGLISH"})
+    CHECK(hub.get_canonical_name(name) == TestModel::MODEL_NAME);
   CHECK(!std::filesystem::exists(model_dir));
 
+  // Only canonical names are accepted when loading models.
+  CHECK_THROWS_WITH_AS(hub.get_model("test_model"), doctest::Contains("Cannot find model with canonical name"), LinPipeError);
+
   // A model which is not installed cannot be downloaded offline.
-  CHECK_THROWS_WITH_AS(hub.get_model("test_model"), doctest::Contains("offline"), LinPipeError);
+  CHECK_THROWS_WITH_AS(hub.get_model(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
 
   install_test_model(dir.path());
 
-  // Already downloaded: the verbatim name, and selectors with a name prefix, operations, and languages.
-  CHECK(hub.get_model(TestModel::MODEL_NAME));
-  for (const auto* name : {"test", "test_model", "name=test_model", "operation=test_operation", "language=en",
-                           "test_model:language=en", "operation=test_operation:language=en",
-                           "name=test:operation=test_operation:language=en"})
-    CHECK(hub.get_model(name));
-
-  // The language is any code or name.
-  for (const auto* name : {"language=eng", "language=English", "test_model:language=ENGLISH"})
-    CHECK(hub.get_model(name));
-
   // Loading the model reads its files.
-  auto test_model = hub.get_model<TestModel>("test_model");
+  auto test_model = hub.get_model<TestModel>(TestModel::MODEL_NAME);
   CHECK(test_model->dir() == model_dir);
   CHECK(test_model->content() == TestModel::DATA_CONTENT);
 
   // The model of a different class is rejected.
-  CHECK_THROWS_AS(hub.get_model<TestNoFilesModel>("test_model"), LinPipeError);
+  CHECK_THROWS_AS(hub.get_model<TestNoFilesModel>(TestModel::MODEL_NAME), LinPipeError);
+
+  // A model directory is canonically given by its normalized absolute path.
+  auto model_dir_name = path_to_utf8(model_dir);
+  for (const auto& name : {model_dir_name, model_dir_name + "/", path_to_utf8(model_dir / ".." / TestModel::MODEL_NAME)})
+    CHECK(hub.get_canonical_name(name) == model_dir_name);
+  CHECK(hub.get_model<TestModel>(model_dir_name)->content() == TestModel::DATA_CONTENT);
 
   // A model without files still needs its model.json to be downloaded.
-  CHECK_THROWS_WITH_AS(hub.get_model("test_no_files"), doctest::Contains("offline"), LinPipeError);
+  CHECK(hub.get_canonical_name("test_no_files") == TestNoFilesModel::MODEL_NAME);
+  CHECK_THROWS_WITH_AS(hub.get_model(TestNoFilesModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
 
   install_test_model(dir.path(), TestNoFilesModel::MODEL_NAME);
   for (const auto* name : {"test_no_files", "operation=test_no_files_operation", "language=de", "language=German"}) {
-    auto model = hub.get_model<TestNoFilesModel>(name);
+    auto model = hub.get_model<TestNoFilesModel>(hub.get_canonical_name(name));
     CHECK(model->dir() == dir.path() / TestNoFilesModel::MODEL_NAME);
     CHECK(model->content() == TestNoFilesModel::CONTENT);
   }
