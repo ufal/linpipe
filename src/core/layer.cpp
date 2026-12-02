@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <functional>
 
+#include "core/document.h"
 #include "core/layer.h"
 #include "core/view.h"
 #include "layers/plain_text_layer.h"
@@ -23,15 +24,15 @@ std::unique_ptr<Layer> Layer::create(std::string_view type, std::string_view nam
   throw LinPipeError("Cannot create a layer of an unknown type '{}'", type);
 }
 
-std::unique_ptr<Layer> Layer::create_from_json(Json& json) {
+std::unique_ptr<Layer> Layer::create_from_json(Json& json, const Document* document) {
   auto type = json_extract<std::string>(json, "type");
   auto name = json_extract<std::string>(json, "name");
   auto layer = create(type, name);
-  layer->from_json(json);
+  layer->from_json(json, document);
   return layer;
 }
 
-void Layer::from_json(Json& json) {
+void Layer::from_json(Json& json, const Document* /*document*/) {
   if (json.contains("model")) model = json_extract<std::string>(json, "model");
   if (json.contains("license")) license = json_extract<std::string>(json, "license");
   if (json.contains("timestamp")) timestamp = json_extract<std::string>(json, "timestamp");
@@ -43,6 +44,24 @@ Json Layer::to_json() const {
   if (!license.empty()) json["license"] = license;
   if (!timestamp.empty()) json["timestamp"] = timestamp;
   return json;
+}
+
+void Layer::reference_to_json(Json& json, std::string_view key, const Layer* layer) {
+  if (layer) json["references"][key] = layer->name;
+}
+
+const Layer* Layer::find_reference(const Json& json, std::string_view key, const Document* document) {
+  if (!json.contains("references")) return nullptr;
+  const auto& references = json_get_object(json, "references");
+  if (!references.contains(key)) return nullptr;
+  const auto& name = json_get<const std::string&>(references, key);
+  if (!document)
+    throw LinPipeError("Cannot resolve the reference '{}' to the layer '{}' without a document", key, name);
+
+  auto layer = std::ranges::find_if(document->layers(), [&name](const std::unique_ptr<Layer>& layer) { return layer->name == name; });
+  if (layer == document->layers().end())
+    throw LinPipeError("No layer named '{}' referenced by '{}' exists in the document", name, key);
+  return layer->get();
 }
 
 bool Layer::matches(std::span<const Selector> selectors) const {

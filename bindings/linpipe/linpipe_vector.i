@@ -63,11 +63,15 @@ static std::unique_ptr<T> linpipe_vector_move_to_unique(T& value) {
 }
 %}
 
-// A language-specific interface file may define LINPIPE_VECTOR_CUSTOMIZE and
-// LINPIPE_UNIQUE_PTR_VECTOR_CUSTOMIZE with the same arguments as the macros
-// below, which are then used to customize every vector before it is defined.
+// A language-specific interface file may define LINPIPE_VECTOR_CUSTOMIZE,
+// LINPIPE_PTR_VECTOR_CUSTOMIZE, and LINPIPE_UNIQUE_PTR_VECTOR_CUSTOMIZE with
+// the same arguments as the macros below, which are then used to customize
+// every vector before it is defined.
 #ifndef LINPIPE_VECTOR_CUSTOMIZE
 #define LINPIPE_VECTOR_CUSTOMIZE(Name, Type, PyType, Doc)
+#endif
+#ifndef LINPIPE_PTR_VECTOR_CUSTOMIZE
+#define LINPIPE_PTR_VECTOR_CUSTOMIZE(Name, Type, Doc)
 #endif
 #ifndef LINPIPE_UNIQUE_PTR_VECTOR_CUSTOMIZE
 #define LINPIPE_UNIQUE_PTR_VECTOR_CUSTOMIZE(Name, Type, Doc)
@@ -99,6 +103,48 @@ LINPIPE_VECTOR_CUSTOMIZE(Name, Type, PyType, Doc)
   void set(long long index, const Type& value) { (*$self)[linpipe_vector_index(index, $self->size())] = value; }
 }
 %template(Name) std::vector<Type>;
+%feature("kwargs");
+%enddef
+
+// LINPIPE_PTR_VECTOR(Name, Type, Doc) exports std::vector<const Type*> as
+// a class Name documented by Doc, with the same core API as LINPIPE_VECTOR.
+// The methods inserting elements store references to the given values, which
+// must therefore outlive the vector; the methods returning elements return
+// references to the referenced values, which must not be modified.
+%define LINPIPE_PTR_VECTOR(Name, Type, Doc)
+%feature("kwargs", "0");
+namespace std {
+template <> class vector<const Type*> {
+ public:
+  vector();
+  vector(const vector& other);
+
+  size_t size() const;
+  bool empty() const;
+  void clear();
+};
+}
+LINPIPE_PTR_VECTOR_CUSTOMIZE(Name, Type, Doc)
+%extend std::vector<const Type*> {
+  const Type& back() const {
+    linpipe_vector_nonempty($self->size());
+    return *$self->back();
+  }
+  void erase(long long index) { $self->erase($self->begin() + linpipe_vector_index(index, $self->size())); }
+  const Type& front() const {
+    linpipe_vector_nonempty($self->size());
+    return *$self->front();
+  }
+  const Type& get(long long index) const { return *(*$self)[linpipe_vector_index(index, $self->size())]; }
+  void insert(long long index, const Type& value) { $self->insert($self->begin() + linpipe_vector_insert_index(index, $self->size()), &value); }
+  void pop_back() {
+    linpipe_vector_nonempty($self->size());
+    $self->pop_back();
+  }
+  void push_back(const Type& value) { $self->push_back(&value); }
+  void set(long long index, const Type& value) { (*$self)[linpipe_vector_index(index, $self->size())] = &value; }
+}
+%template(Name) std::vector<const Type*>;
 %feature("kwargs");
 %enddef
 

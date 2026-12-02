@@ -31,7 +31,7 @@ class OtherLayer : public TypedLayer<OtherLayer> {
 TEST_CASE("Document::add_layer") {
   Document doc;
 
-  PlainTextLayer& text = doc.add_layer(std::make_unique<PlainTextLayer>());
+  const PlainTextLayer& text = doc.add_layer(std::make_unique<PlainTextLayer>());
   CHECK(text.name == "plain_text");
   CHECK(doc.add_layer(std::make_unique<PlainTextLayer>()).name == "plain_text_2");
   CHECK(doc.add_layer(Layer::create("plain_text")).name == "plain_text_3");
@@ -46,8 +46,8 @@ TEST_CASE("Document::get_layer") {
   CHECK_THROWS_WITH_AS(doc.get_layer(), doctest::Contains("No layer"), LinPipeError);
   CHECK(!doc.get_layer({}, false));
 
-  auto& text = doc.add_layer(std::make_unique<PlainTextLayer>("text"));
-  auto& other = doc.add_layer(std::make_unique<OtherLayer>());
+  const auto& text = doc.add_layer(std::make_unique<PlainTextLayer>("text"));
+  const auto& other = doc.add_layer(std::make_unique<OtherLayer>());
   const auto& const_doc = doc;
 
   // The latest matching layer is returned; the default selector is the type.
@@ -67,7 +67,7 @@ TEST_CASE("Document::get_layer") {
 
 TEST_CASE("Document::del_layer") {
   Document doc;
-  auto& text = doc.add_layer(std::make_unique<PlainTextLayer>());
+  const auto& text = doc.add_layer(std::make_unique<PlainTextLayer>());
   doc.add_layer(std::make_unique<PlainTextLayer>());
 
   CHECK_THROWS_WITH_AS(doc.del_layer(parse_selectors("other")), doctest::Contains("No layer"), LinPipeError);
@@ -84,8 +84,11 @@ TEST_CASE("Document::create_view") {
   CHECK_THROWS_WITH_AS(doc.create_view({}), doctest::Contains("No layer"), LinPipeError);
   CHECK(!doc.create_view({}, false));
 
-  doc.add_layer(std::make_unique<PlainTextLayer>()).text = "first";
-  doc.add_layer(std::make_unique<PlainTextLayer>()).text = "second";
+  for (const auto* text : {"first", "second"}) {
+    auto layer = std::make_unique<PlainTextLayer>();
+    layer->text = text;
+    doc.add_layer(std::move(layer));
+  }
   doc.add_layer(std::make_unique<OtherLayer>());
 
   // The latest layer providing a matching view is used; layer selectors start with "layer_".
