@@ -17,6 +17,7 @@ LINPIPE_OBJECTS += utils/str_icase
 LINPIPE_OBJECTS += utils/streams
 
 LINPIPE_TESTS += utils/demangled_class_name_test
+LINPIPE_TESTS += utils/env_utf8_test
 LINPIPE_TESTS += utils/file_lock_test
 LINPIPE_TESTS += utils/json_utils_test
 LINPIPE_TESTS += utils/split_test
