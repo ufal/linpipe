@@ -77,7 +77,7 @@ std::unique_ptr<View> Document::create_view(std::span<const Selector> selectors,
 
   for (const auto& layer : layers_ | std::views::reverse)
     if (layer->matches(layer_selectors))
-      if (auto view = layer->create_view(view_selectors, false))
+      if (auto view = layer->create_view(view_selectors, this, false))
         return view;
 
   if (!throw_on_error) return nullptr;

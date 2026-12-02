@@ -75,23 +75,23 @@ bool Layer::matches_selector(const Selector& selector) const {
   return false;
 }
 
-std::unique_ptr<View> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
+std::unique_ptr<View> Layer::create_view(std::span<const Selector> selectors, const Document* document, bool throw_on_error) const {
   auto provides = [selectors](const ViewProvider& provider) {
     return std::ranges::all_of(selectors, [&provider](const Selector& selector) {
       return std::ranges::any_of(provider.selectors, [&selector](const Selector& offered) {
-        return (selector.key == offered.key || (selector.key.empty() && offered.key == "type")) && selector.matches(offered.value);
+        return (selector.key == offered.key || (selector.key.empty() && offered.key == "type")) &&
+            (offered.value == "*" || selector.matches(offered.value));
       });
     });
   };
 
-  auto providers = views();
-  auto provider = std::ranges::find_if(providers, provides);
-  if (provider == providers.end()) {
-    if (!throw_on_error) return nullptr;
-    throw LinPipeError("No view of layer '{}:type={}' matches the selectors '{}'", name, type(), selectors);
-  }
+  for (const auto& provider : views())
+    if (provides(provider))
+      if (auto view = provider.create(*this, selectors, document))
+        return view;
 
-  return provider->create(*this);
+  if (!throw_on_error) return nullptr;
+  throw LinPipeError("No view of layer '{}:type={}' matches the selectors '{}'", name, type(), selectors);
 }
 
 } // namespace linpipe

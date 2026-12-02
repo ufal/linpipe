@@ -101,7 +101,8 @@ class Document {
      removed, e.g., `layer_name=text`), the others select the view of the layer.
      The first view matching the view selectors (see [linpipe.Layer.create_view][])
      is created from the latest layer matching the layer selectors and providing
-     such a view.
+     such a view; a view may accept any value of some selector keys (e.g., `ref`)
+     and interpret it itself using the document.
 
      The view refers to the layer, so the document must outlive it.
 
