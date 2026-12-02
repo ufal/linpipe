@@ -8,9 +8,11 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """Entry point for `python -m linpipe.training.nametag4`."""
 
+import linpipe
+
 
 def main(argv: list[str] | None = None) -> None:
-    print(f"NameTag 4 training")
+    print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()}")
 
 
 if __name__ == "__main__":
