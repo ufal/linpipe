@@ -22,12 +22,10 @@ class View {
 
   virtual std::string_view type() const = 0;
 
-  std::string_view model() const { return layer_->model; }
-  std::string_view license() const { return layer_->license; }
-  std::string_view timestamp() const { return layer_->timestamp; }  // ISO 8601 date-time in UTC, e.g., 2026-01-01T12:00:00Z
+  const Layer* layer() const { return layer_; }
 
  protected:
-  explicit View(const Layer& layer) : layer_(&layer) {}
+  explicit View(const Layer* layer) : layer_(layer) {}
 
  private:
   const Layer* layer_;

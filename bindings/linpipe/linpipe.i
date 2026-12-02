@@ -72,7 +72,7 @@ static std::string linpipe_error_message() {
     if ($1->type() == Type::TYPE) descriptor = $descriptor(Type*);
 %enddef
 %define LINPIPE_FACTORY(Base, Types...)
-%typemap(out) Base*, Base& {
+%typemap(out) Base*, Base&, const Base*, const Base& {
   swig_type_info* descriptor = $descriptor(Base*);
   if ($1) {
     %formacro(%_linpipe_factory_descriptor, Types)
@@ -113,7 +113,13 @@ static std::string linpipe_error_message() {
 
 LINPIPE_VECTOR(Strings, std::string, str, "A vector of strings.");
 
-// The views must precede the layers, whose methods return views.
+// Views and layers refer to each other, so their factories precede both.
+LINPIPE_FACTORY(View, PlainTextView);
+%typemap(pytyping) View*, View&, const View*, const View& "View";
+LINPIPE_FACTORY(Layer, PlainTextLayer);
+%typemap(pytyping) Layer*, Layer&, const Layer*, const Layer& "Layer";
+%typemap(pytyping) const Layer* View::layer "Layer | None";
+
 %include "linpipe_views.i"
 %include "linpipe_layers.i"
 %include "linpipe_document.i"
