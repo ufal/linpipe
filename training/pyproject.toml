@@ -34,5 +34,5 @@ Homepage = "https://linpipe.org"
 Repository = "https://github.com/ufal/linpipe"
 
 [tool.setuptools]
-packages = ["linpipe.training", "linpipe.training.nametag4"]
+packages = ["linpipe.training"]
 package-dir = {"linpipe.training" = "src"}
