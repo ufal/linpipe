@@ -18,9 +18,12 @@ class Document;
 class Layer;
 class View;
 
+// A view provider offers selectors, where a value "*" accepts any value of the given key (and also its absence).
+// The create method receives all the view selectors and the document (which may be nullptr), so it can interpret
+// the accepted values; it returns nullptr if the view cannot be created, and throws only on real errors.
 struct ViewProvider {
   std::vector<Selector> selectors;
-  std::unique_ptr<View> (*create)(const Layer& layer);
+  std::unique_ptr<View> (*create)(const Layer& layer, std::span<const Selector> selectors, const Document* document);
 };
 
 class Layer {
@@ -39,10 +42,10 @@ class Layer {
 
   // The provided views, from the most preferred one.
   virtual std::span<const ViewProvider> views() const = 0;
-  // The first provided view matching all the selectors; if there is none, throws or returns nullptr.
-  std::unique_ptr<View> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
+  // The first successfully created provided view matching all the selectors; if there is none, throws or returns nullptr.
+  std::unique_ptr<View> create_view(std::span<const Selector> selectors, const Document* document = nullptr, bool throw_on_error = true) const;
   template<std::derived_from<View> T>
-  std::unique_ptr<T> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
+  std::unique_ptr<T> create_view(std::span<const Selector> selectors, const Document* document = nullptr, bool throw_on_error = true) const;
 
   virtual std::string_view type() const = 0;
 
@@ -86,8 +89,8 @@ const T* Layer::reference_from_json(const Json& json, std::string_view key, cons
 }
 
 template<std::derived_from<View> T>
-std::unique_ptr<T> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
-  auto view = create_view(selectors, throw_on_error);
+std::unique_ptr<T> Layer::create_view(std::span<const Selector> selectors, const Document* document, bool throw_on_error) const {
+  auto view = create_view(selectors, document, throw_on_error);
   if (!view) return nullptr;
   if (!dynamic_cast<T*>(view.get())) {
     if (!throw_on_error) return nullptr;

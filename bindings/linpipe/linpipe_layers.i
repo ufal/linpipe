@@ -16,6 +16,7 @@
 %}
 
 class Document;
+%typemap(pytyping) const Document* document "Document | None";
 class Layer;
 
 // Defined before the Layer class, whose references method returns it.
@@ -53,7 +54,6 @@ class Layer {
     static Layer* create(LINPIPE_STRING_VIEW type, LINPIPE_STRING_VIEW name = "") { return Layer::create(type, name).release(); }
   }
 
-  LINPIPE_PYI_SIGNATURE(Layer.create_from_json(json: "str", document: "Document | None"=None))
   %newobject create_from_json;
   %extend {
     /**
@@ -85,19 +85,26 @@ class Layer {
      Create a view of the layer matching the given selectors.
 
      The views of a layer are ordered from the most preferred one, and the first
-     view matching the selectors is created. The view refers to the layer, so the
-     layer must outlive it.
+     view matching the selectors that can be created is returned. A view may accept
+     any value of some selector keys (e.g., `ref`) and interpret it itself, possibly
+     using the given document. The view refers to the layer, so the layer must
+     outlive it.
 
      Args:
        selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;
          a literal colon is written as `::`.
+       document: the document of the layer, used by the views interpreting the selector values;
+         required only by the views that need it.
 
      Returns:
        the first view of the layer matching all the selectors.
 
      Raises:
-       LinPipeError: if no view matches the selectors, or if the selectors are invalid.*/
-    View* create_view(LINPIPE_STRING_VIEW selectors) const { return $self->create_view(parse_selectors(selectors)).release(); }
+       LinPipeError: if no view matches the selectors, if the selectors are invalid, or if
+         a view requires a document that is not given.*/
+    View* create_view(LINPIPE_STRING_VIEW selectors, const Document* document = nullptr) const {
+      return $self->create_view(parse_selectors(selectors), document).release();
+    }
   }
 
   /**
