@@ -14,7 +14,7 @@
 
 namespace linpipe {
 
-Layer& Document::append_layer(std::unique_ptr<Layer> layer) {
+const Layer& Document::append_layer(std::unique_ptr<Layer> layer) {
   if (!layer)
     throw LinPipeError("Cannot add a null layer to a document");
 
@@ -43,10 +43,6 @@ const Layer* Document::get_layer(std::span<const Selector> selectors, bool throw
   if (layer != latest_layers.end()) return layer->get();
   if (!throw_on_error) return nullptr;
   throw LinPipeError("No layer of the document matches the selectors '{}'", selectors);
-}
-
-Layer* Document::get_layer(std::span<const Selector> selectors, bool throw_on_error) {
-  return const_cast<Layer*>(std::as_const(*this).get_layer(selectors, throw_on_error));
 }
 
 std::unique_ptr<Layer> Document::del_layer(std::span<const Selector> selectors) {
