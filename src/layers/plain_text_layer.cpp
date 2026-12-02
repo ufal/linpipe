@@ -42,7 +42,7 @@ std::string PlainTextLayer::to_html() const {
 std::span<const ViewProvider> PlainTextLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(PlainTextView::TYPE)}},
-     [](const Layer& layer) -> std::unique_ptr<View> {
+     [](const Layer& layer, std::span<const Selector> /*selectors*/, const Document* /*document*/) -> std::unique_ptr<View> {
        return std::make_unique<PlainTextLayerView>(static_cast<const PlainTextLayer&>(layer));
      }},
   };
