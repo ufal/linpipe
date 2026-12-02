@@ -9,20 +9,31 @@
 
 include ../scripts/Makefile.python
 
+VENV := venv/.requirements_installed
+
 .PHONY: all
 all:
 
 .PHONY: sdist wheel
-sdist:
+sdist: | $(VENV)
 	venv/bin/python -m build --sdist
-wheel:
+wheel: | $(VENV)
 	venv/bin/python -m build --wheel
 
-.PHONY: venv einstall
-venv:
-	[ -d venv/ ] || $(PYTHON) -m venv venv
-	venv/bin/pip install setuptools build
-einstall:
+.PHONY: venv linpipe einstall
+$(VENV): pyproject.toml
+	$(PYTHON) -m venv venv
+	venv/bin/pip install build
+	venv/bin/python -c "import build; open('venv/requirements.txt', 'w').write(''.join(r + chr(10) for r in build.ProjectBuilder('.').build_system_requires))"
+	venv/bin/pip install -r venv/requirements.txt
+	venv/bin/python -c "import build; b = build.ProjectBuilder('.'); open('venv/requirements.txt', 'w').write(''.join(r + chr(10) for r in sorted(b.build_system_requires | b.get_requires_for_build('editable'))))"
+	venv/bin/pip install -r venv/requirements.txt
+	touch $@
+venv: $(VENV)
+linpipe: | $(VENV)
+	$(MAKE) -C ../bindings/pypi prepare
+	venv/bin/pip install -Cbuild-dir= ../bindings/pypi
+einstall: linpipe | $(VENV)
 	venv/bin/pip install --no-build-isolation -ve .
 
 .PHONY: clean
