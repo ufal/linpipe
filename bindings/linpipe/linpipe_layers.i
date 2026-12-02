@@ -14,8 +14,6 @@
 #include "lib/json/json.h"
 %}
 
-LINPIPE_FACTORY(Layer, PlainTextLayer);
-%typemap(pytyping) Layer*, Layer& "Layer";
 /**
  A base class of all LinPipe layers.
  */
