@@ -33,6 +33,9 @@ dependencies = [
 Homepage = "https://linpipe.org"
 Repository = "https://github.com/ufal/linpipe"
 
+[dependency-groups]
+dev = ["flake8"]
+
 [tool.setuptools]
 packages = ["linpipe.training"]
 package-dir = {"linpipe.training" = "src"}

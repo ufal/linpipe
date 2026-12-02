@@ -28,6 +28,7 @@ $(VENV): pyproject.toml
 	venv/bin/pip install -r venv/requirements.txt
 	venv/bin/python -c "import build; b = build.ProjectBuilder('.'); open('venv/requirements.txt', 'w').write(''.join(r + chr(10) for r in sorted(b.build_system_requires | b.get_requires_for_build('editable'))))"
 	venv/bin/pip install -r venv/requirements.txt
+	venv/bin/pip install --group dev
 	touch $@
 venv: $(VENV)
 linpipe: | $(VENV)
@@ -35,6 +36,10 @@ linpipe: | $(VENV)
 	venv/bin/pip install -Cbuild-dir= ../bindings/pypi
 einstall: linpipe | $(VENV)
 	venv/bin/pip install --no-build-isolation -ve .
+
+.PHONY: lint
+lint: | $(VENV)
+	venv/bin/flake8 src
 
 .PHONY: clean
 clean:
