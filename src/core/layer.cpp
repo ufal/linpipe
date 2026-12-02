@@ -13,16 +13,9 @@
 #include "core/document.h"
 #include "core/layer.h"
 #include "core/view.h"
-#include "layers/plain_text_layer.h"
 #include "utils/json_utils.h"
 
 namespace linpipe {
-
-std::unique_ptr<Layer> Layer::create(std::string_view type, std::string_view name) {
-  if (type == PlainTextLayer::TYPE) return std::make_unique<PlainTextLayer>(name);
-
-  throw LinPipeError("Cannot create a layer of an unknown type '{}'", type);
-}
 
 std::unique_ptr<Layer> Layer::create_from_json(Json& json, const Document* document) {
   auto type = json_extract<std::string>(json, "type");
