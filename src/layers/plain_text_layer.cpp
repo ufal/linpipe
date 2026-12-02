@@ -24,8 +24,8 @@ class PlainTextLayerView : public PlainTextView {
 
 } // namespace
 
-void PlainTextLayer::from_json(Json& json) {
-  Layer::from_json(json);
+void PlainTextLayer::from_json(Json& json, const Document* document) {
+  Layer::from_json(json, document);
   text = json_extract<std::string>(json, "text");
 }
 

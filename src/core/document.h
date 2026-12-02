@@ -21,7 +21,7 @@ namespace linpipe {
 class Document {
  public:
   // Adds the layer, naming it by its type if unnamed and suffixing a duplicate name by _2, _3, ...
-  // The layer cannot be modified once added.
+  // The layer can reference only layers already in the document, and it cannot be modified once added.
   template<std::derived_from<Layer> T>
   const T& add_layer(std::unique_ptr<T> layer);
 
@@ -31,7 +31,7 @@ class Document {
   template<std::derived_from<Layer> T>
   const T* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true) const;
 
-  // Removes and returns the single layer matching all the selectors.
+  // Removes and returns the single layer matching all the selectors, which must not be referenced by other layers.
   std::unique_ptr<Layer> del_layer(std::span<const Selector> selectors);
 
   const std::vector<std::unique_ptr<Layer>>& layers() const { return layers_; }

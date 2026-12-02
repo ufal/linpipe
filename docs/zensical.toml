@@ -88,6 +88,7 @@ nav = [
         "api/vectors/vector.md",
         "api/vectors/documents.md",
         "api/vectors/layers.md",
+        "api/vectors/layer_references.md",
         "api/vectors/strings.md",
       ] },
       "api/version.md",

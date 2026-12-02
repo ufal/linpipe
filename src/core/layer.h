@@ -14,6 +14,7 @@
 
 namespace linpipe {
 
+class Document;
 class Layer;
 class View;
 
@@ -29,7 +30,8 @@ class Layer {
   virtual ~Layer() = default;
 
   static std::unique_ptr<Layer> create(std::string_view type, std::string_view name = {});
-  static std::unique_ptr<Layer> create_from_json(Json& json);
+  // The references to other layers are resolved using the document, which is required only when there are any.
+  static std::unique_ptr<Layer> create_from_json(Json& json, const Document* document = nullptr);
 
   // Move this layer to a newly allocated layer of the same type, resetting
   // this layer to the state of a newly constructed layer of its type.
@@ -51,6 +53,9 @@ class Layer {
 
   bool matches(std::span<const Selector> selectors) const;
 
+  // The non-null referenced layers, which must be earlier layers of the same document; ideally each just once.
+  virtual std::vector<const Layer*> references() const { return {}; }
+
   virtual Json to_json() const;
   virtual std::string to_html() const = 0;
 
@@ -59,10 +64,26 @@ class Layer {
   Layer(Layer&&) = default;
   Layer& operator=(Layer&&) = default;
 
-  virtual void from_json(Json& json);
+  virtual void from_json(Json& json, const Document* document);
   virtual bool matches_selector(const Selector& selector) const;
   static std::span<const ViewProvider> provided_views() { return {}; }
+
+  // Read and write the given reference in the "references" object of the JSON; a missing key and a nullptr are skipped.
+  template<std::derived_from<Layer> T>
+  static const T* reference_from_json(const Json& json, std::string_view key, const Document* document);
+  static void reference_to_json(Json& json, std::string_view key, const Layer* layer);
+
+ private:
+  static const Layer* find_reference(const Json& json, std::string_view key, const Document* document);
 };
+
+template<std::derived_from<Layer> T>
+const T* Layer::reference_from_json(const Json& json, std::string_view key, const Document* document) {
+  const Layer* layer = find_reference(json, key, document);
+  if (!layer) return nullptr;
+  if (const auto* typed_layer = dynamic_cast<const T*>(layer)) return typed_layer;
+  throw LinPipeError("The layer '{}:name={}' referenced by '{}' is not a '{}' layer", layer->type(), layer->name, key, T::TYPE);
+}
 
 template<std::derived_from<View> T>
 std::unique_ptr<T> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {

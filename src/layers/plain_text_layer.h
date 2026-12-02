@@ -26,7 +26,7 @@ class PlainTextLayer : public TypedLayer<PlainTextLayer> {
   std::string text;
 
  protected:
-  void from_json(Json& json) override;
+  void from_json(Json& json, const Document* document) override;
 
   static std::span<const ViewProvider> provided_views();
   friend TypedLayer;
