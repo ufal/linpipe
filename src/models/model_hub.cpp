@@ -34,52 +34,64 @@ bool matches_selector(const Json& entry, const Selector& selector) {
   throw LinPipeError{"Unknown model selector key '{}'; the supported ones are 'name', 'operation', and 'language'", selector.key};
 }
 
-} // namespace
-
-std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
-  // A model directory on disk, or a model from the index.
+// The normalized absolute path of a model directory, if the name is one.
+std::optional<std::filesystem::path> local_model_dir(std::string_view name) {
   std::error_code ec;
   auto path = std::filesystem::absolute(path_from_utf8(name), ec).lexically_normal();
+  if (ec) return std::nullopt;
   if (!path.has_filename()) path = path.parent_path();
-  std::optional<AssetDownloader> local_downloader;
-  if (!ec && std::filesystem::is_regular_file(path / "model.json", ec))
-    local_downloader.emplace(AssetDownloader::Local{}, path.parent_path(), family_);
-  auto& downloader = local_downloader ? *local_downloader : asset_downloader_;
+  if (!std::filesystem::is_regular_file(path / "model.json", ec)) return std::nullopt;
+  return path;
+}
 
+} // namespace
+
+std::string ModelHub::get_canonical_name(std::string_view name) {
+  if (auto path = local_model_dir(name))
+    return path_to_utf8(*path);
+
+  // An exact model name is canonical; otherwise, the first (newest) entry matching the selectors is used.
+  const Json* entry = asset_downloader_.assets_entry(name);
+  if (entry && entry->contains("class"))
+    return std::string(name);
+
+  auto selectors = parse_selectors(name);
+  if (selectors.empty())
+    throw LinPipeError{"No model selectors were given"};
+
+  // The entries are sorted from the newest, so the first matching one is the newest.
+  const auto& entries = json_get_array(models_json(), "entries");
+  auto match = std::ranges::find_if(entries, [&selectors](const Json& entry) {
+    if (!entry.contains("class"))
+      return false;
+    return std::ranges::all_of(selectors, [&entry](const Selector& selector) {
+      return matches_selector(entry, selector);
+    });
+  });
+  if (match == entries.end())
+    throw LinPipeError{"No model matches {}", name};
+
+  const auto& canonical_name = json_get<const std::string&>(*match, "name");
+  LOG(TRACE, "Resolved model {} to {}", name, canonical_name);
+  return canonical_name;
+}
+
+std::unique_ptr<Model> ModelHub::get_model(std::string_view canonical_name) {
+  std::optional<AssetDownloader> local_downloader;
   std::filesystem::path model_dir;
-  if (local_downloader) {
-    auto dir = local_downloader->get_downloaded_asset(path_to_utf8(path.filename()));
+  if (auto path = local_model_dir(canonical_name)) {
+    local_downloader.emplace(AssetDownloader::Local{}, path->parent_path(), family_);
+    auto dir = local_downloader->get_downloaded_asset(path_to_utf8(path->filename()));
     if (!dir)
-      throw LinPipeError("The model in {} is not valid", path);
+      throw LinPipeError("The model in {} is not valid", *path);
     model_dir = *dir;
   } else {
-    // An exact model name is used directly; otherwise, the first (newest) entry matching the selectors is used.
-    const Json* best_entry = asset_downloader_.assets_entry(name);
-    if (!best_entry || !best_entry->contains("class")) {
-      auto selectors = parse_selectors(name);
-      if (selectors.empty())
-        throw LinPipeError{"No model selectors were given"};
-
-      // The entries are sorted from the newest, so the first matching one is the newest.
-      const auto& entries = json_get_array(models_json(), "entries");
-      auto match = std::ranges::find_if(entries, [&selectors](const Json& entry) {
-        if (!entry.contains("class"))
-          return false;
-        return std::ranges::all_of(selectors, [&entry](const Selector& selector) {
-          return matches_selector(entry, selector);
-        });
-      });
-      if (match == entries.end())
-        throw LinPipeError{"No model matches {}", name};
-      best_entry = &*match;
-    }
-
-    const auto& best_name = json_get<const std::string&>(*best_entry, "name");
-    if (best_name != name)
-      LOG(TRACE, "Resolved model {} to {}", name, best_name);
-
-    model_dir = asset_downloader_.get_asset(best_name);
+    const Json* entry = asset_downloader_.assets_entry(canonical_name);
+    if (!entry || !entry->contains("class"))
+      throw LinPipeError("Cannot find model with canonical name {}", canonical_name);
+    model_dir = asset_downloader_.get_asset(canonical_name);
   }
+  auto& downloader = local_downloader ? *local_downloader : asset_downloader_;
 
   Json config = json_parse_path(model_dir / "model.json");
   auto model_class = json_get<std::string>(config, "class");
@@ -91,7 +103,7 @@ std::unique_ptr<Model> ModelHub::get_model(std::string_view name) {
 
   if (auto model = create_model(model_class, model_dir, std::move(config), std::move(requirements)))
     return model;
-  throw LinPipeError("Model {} has an unknown class {}", name, model_class);
+  throw LinPipeError("Model {} has an unknown class {}", canonical_name, model_class);
 }
 
 } // namespace linpipe

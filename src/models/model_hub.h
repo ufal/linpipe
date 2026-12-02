@@ -22,10 +22,14 @@ class ModelHub {
   explicit ModelHub(std::string_view models_json_url = {})
       : asset_downloader_(models_json_url.empty() ? default_models_json_url_ : models_json_url, family_) {}
 
-  // Return a model given a name or selectors.
-  std::unique_ptr<Model> get_model(std::string_view name);
+  // Return the canonical name of a model given by a model directory, a name, or selectors: the normalized
+  // absolute path for a model directory, otherwise the name of the newest matching entry of the model index.
+  std::string get_canonical_name(std::string_view name);
+
+  // Return a model given by its canonical name.
+  std::unique_ptr<Model> get_model(std::string_view canonical_name);
   template<std::derived_from<Model> T>
-  std::unique_ptr<T> get_model(std::string_view name);
+  std::unique_ptr<T> get_model(std::string_view canonical_name);
 
   // The model index, loaded lazily.
   const Json& models_json() { return asset_downloader_.assets_json(); }
@@ -44,10 +48,10 @@ class ModelHub {
 };
 
 template<std::derived_from<Model> T>
-std::unique_ptr<T> ModelHub::get_model(std::string_view name) {
-  auto model = get_model(name);
+std::unique_ptr<T> ModelHub::get_model(std::string_view canonical_name) {
+  auto model = get_model(canonical_name);
   if (!dynamic_cast<T*>(model.get()))
-    throw LinPipeError("Model {} is not a '{}'", name, demangled_class_name(typeid(T)));
+    throw LinPipeError("Model {} is not a '{}'", canonical_name, demangled_class_name(typeid(T)));
   return std::unique_ptr<T>(static_cast<T*>(model.release()));
 }
 
