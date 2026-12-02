@@ -98,7 +98,21 @@ TEST_CASE_TEMPLATE("json_utils extracting containers", Op, JsonGet, JsonExtract)
     {"numbers", {1, 2, 3, 4}},
     {"pair", {"a", 1}},
     {"pairs", {{1, "a"}, {2, "b"}, {3, "c"}}},
+    {"optionals", {"a", nullptr}},
+    {"ranges", {{1, 3}, nullptr}},
   };
+
+  SUBCASE("extracting ranges") {
+    CHECK(json_get_or_extract<Op, Range>(json["ranges"][0]) == Range{1, 3});
+    CHECK(json_get_or_extract<Op, std::vector<std::optional<Range>>>(json, "ranges") == std::vector<std::optional<Range>>{Range{1, 3}, std::nullopt});
+    CHECK_THROWS_AS((json_get_or_extract<Op, Range>(json, "pair")), LinPipeError);
+  }
+
+  SUBCASE("extracting optionals") {
+    CHECK(json_get_or_extract<Op, std::vector<std::optional<std::string>>>(json, "optionals") ==
+          std::vector<std::optional<std::string>>{"a", std::nullopt});
+    CHECK_THROWS_AS((json_get_or_extract<Op, std::vector<std::optional<int>>>(json, "optionals")), LinPipeError);
+  }
 
   SUBCASE("extracting vector") {
     CHECK(json_get_or_extract<Op, std::vector<int>>(json, "numbers") == std::vector<int>{1, 2, 3, 4});

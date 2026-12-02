@@ -120,6 +120,8 @@ LINPIPE_FACTORY(Layer, PlainTextLayer);
 %typemap(pytyping) Layer*, Layer&, const Layer*, const Layer& "Layer";
 %typemap(pytyping) const Layer* View::layer "Layer | None";
 
+%include "linpipe_range.i"
+
 %include "linpipe_views.i"
 %include "linpipe_layers.i"
 %include "linpipe_document.i"
