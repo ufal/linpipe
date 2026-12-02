@@ -69,9 +69,6 @@ class OtherView : public TypedView<OtherView> {
 TEST_CASE("PlainTextLayer Layer::create_view") {
   PlainTextLayer layer("text");
   layer.text = "hello world";
-  layer.model = "udpipe";
-  layer.license = "CC BY-SA";
-  layer.timestamp = "2026-01-01T12:00:00Z";
 
   REQUIRE(layer.views().size() == 1);
   REQUIRE(layer.views()[0].selectors.size() == 1);
@@ -82,9 +79,7 @@ TEST_CASE("PlainTextLayer Layer::create_view") {
     auto view = layer.create_view(selectors);
     CHECK(view->type() == "plain_text");
     CHECK(dynamic_cast<PlainTextView&>(*view).text() == "hello world");
-    CHECK(view->model() == "udpipe");
-    CHECK(view->license() == "CC BY-SA");
-    CHECK(view->timestamp() == "2026-01-01T12:00:00Z");
+    CHECK(view->layer() == &layer);
   }
 
   CHECK_THROWS_AS(layer.create_view(std::vector<Selector>{{"", "other"}}), LinPipeError);

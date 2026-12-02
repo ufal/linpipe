@@ -40,7 +40,7 @@ static jbyteArray linpipe_java_utf8_out(JNIEnv* jenv, std::string_view output) {
 %define LINPIPE_FACTORY(Base, Types...)
 %javamethodmodifiers Base::swig_factory_class_name "protected";
 LINPIPE_FACTORY_CLASS_NAME(Base, Types)
-%typemap(javaout) Base*, Base& {
+%typemap(javaout) Base*, Base&, const Base*, const Base& {
     return Base.swig_factory_wrap($jnicall, $owner);
   }
 %typemap(javacode) Base %{

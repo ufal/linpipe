@@ -12,8 +12,6 @@
 #include "views/plain_text_view.h"
 %}
 
-LINPIPE_FACTORY(View, PlainTextView);
-%typemap(pytyping) View*, View& "View";
 /**
  A base class of all LinPipe views.
 
@@ -29,25 +27,11 @@ class View {
   virtual LINPIPE_STRING_VIEW type() const = 0;
 
   /**
-   Return the model which created the underlying layer.
+   Return the layer underlying the view.
 
    Returns:
-     the model of the layer, or an empty string.*/
-  LINPIPE_STRING_VIEW model() const;
-
-  /**
-   Return the license of the underlying layer data.
-
-   Returns:
-     the license of the layer, or an empty string.*/
-  LINPIPE_STRING_VIEW license() const;
-
-  /**
-   Return the creation time of the underlying layer.
-
-   Returns:
-     the timestamp of the layer as an ISO 8601 date-time in UTC, or an empty string.*/
-  LINPIPE_STRING_VIEW timestamp() const;
+     the layer the view provides access to, or `None` if the view is not backed by a single layer.*/
+  const Layer* layer() const;
 };
 
 /**

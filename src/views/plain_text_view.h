@@ -21,7 +21,7 @@ class PlainTextView : public TypedView<PlainTextView> {
   virtual std::string_view text() const = 0;
 
  protected:
-  explicit PlainTextView(const Layer& layer) : TypedView(layer) {}
+  explicit PlainTextView(const Layer* layer) : TypedView(layer) {}
 };
 
 } // namespace linpipe
