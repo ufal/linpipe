@@ -36,8 +36,8 @@ class Document {
        layer: the layer to add.
 
      Returns:
-       a reference to the added layer, which is owned by the document.*/
-    Layer& add_layer(Layer& layer) { return $self->add_layer(layer.move_to_unique()); }
+       a reference to the added layer, which is owned by the document and must not be modified.*/
+    const Layer& add_layer(Layer& layer) { return $self->add_layer(layer.move_to_unique()); }
   }
 
   LINPIPE_PYI_SIGNATURE(Document.get_layer(selectors: "str"=""))
@@ -50,11 +50,11 @@ class Document {
          a literal colon is written as `::`. When empty, the latest layer is returned.
 
      Returns:
-       a reference to the latest layer matching all the selectors.
+       a reference to the latest layer matching all the selectors, which must not be modified.
 
      Raises:
        LinPipeError: if no layer matches the selectors, or if the selectors are invalid.*/
-    Layer& get_layer(LINPIPE_STRING_VIEW selectors = "") { return *$self->get_layer(parse_selectors(selectors)); }
+    const Layer& get_layer(LINPIPE_STRING_VIEW selectors = "") { return *$self->get_layer(parse_selectors(selectors)); }
   }
 
   %newobject del_layer;

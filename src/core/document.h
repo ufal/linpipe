@@ -21,17 +21,15 @@ namespace linpipe {
 class Document {
  public:
   // Adds the layer, naming it by its type if unnamed and suffixing a duplicate name by _2, _3, ...
+  // The layer cannot be modified once added.
   template<std::derived_from<Layer> T>
-  T& add_layer(std::unique_ptr<T> layer);
+  const T& add_layer(std::unique_ptr<T> layer);
 
   // The latest layer matching all the selectors; if there is none, throws or returns nullptr.
   const Layer* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true) const;
-  Layer* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true);
   // The same, additionally checking that the found layer is a T.
   template<std::derived_from<Layer> T>
   const T* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true) const;
-  template<std::derived_from<Layer> T>
-  T* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true);
 
   // Removes and returns the single layer matching all the selectors.
   std::unique_ptr<Layer> del_layer(std::span<const Selector> selectors);
@@ -56,15 +54,15 @@ class Document {
   bool del_metadata_key(std::string_view key);
 
  private:
-  Layer& append_layer(std::unique_ptr<Layer> layer);
+  const Layer& append_layer(std::unique_ptr<Layer> layer);
 
   std::vector<std::unique_ptr<Layer>> layers_;
   Json metadata_ = Json::object();
 };
 
 template<std::derived_from<Layer> T>
-T& Document::add_layer(std::unique_ptr<T> layer) {
-  return static_cast<T&>(append_layer(std::move(layer)));
+const T& Document::add_layer(std::unique_ptr<T> layer) {
+  return static_cast<const T&>(append_layer(std::move(layer)));
 }
 
 template<std::derived_from<Layer> T>
@@ -74,11 +72,6 @@ const T* Document::get_layer(std::span<const Selector> selectors, bool throw_on_
   if (const auto* typed_layer = dynamic_cast<const T*>(layer)) return typed_layer;
   if (!throw_on_error) return nullptr;
   throw LinPipeError("The layer '{}:name={}' matching the selectors '{}' is not a '{}' layer", layer->type(), layer->name, selectors, T::TYPE);
-}
-
-template<std::derived_from<Layer> T>
-T* Document::get_layer(std::span<const Selector> selectors, bool throw_on_error) {
-  return const_cast<T*>(std::as_const(*this).get_layer<T>(selectors, throw_on_error));
 }
 
 template<std::derived_from<View> T>
