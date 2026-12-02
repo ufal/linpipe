@@ -9,6 +9,7 @@
 
 #include "core/document.h"
 #include "layers/plain_text_layer.h"
+#include "layers/tokens_layer.h"
 #include "lib/doctest/doctest.h"
 #include "lib/json/json.h"
 #include "views/plain_text_view.h"
@@ -39,6 +40,12 @@ TEST_CASE("Document::add_layer") {
   CHECK(doc.add_layer(std::make_unique<OtherLayer>("plain_text")).name == "plain_text_4");
   CHECK(doc.layers().size() == 5);
   CHECK(doc.layers().front().get() == &text);
+
+  // Only layers already in the document can be referenced.
+  CHECK(doc.add_layer(std::make_unique<TokensLayer>("", &text)).plain_text() == &text);
+  PlainTextLayer standalone;
+  CHECK_THROWS_WITH_AS(doc.add_layer(std::make_unique<TokensLayer>("", &standalone)), doctest::Contains("not in the document"), LinPipeError);
+  CHECK(doc.layers().size() == 6);
 }
 
 TEST_CASE("Document::get_layer") {
@@ -72,6 +79,11 @@ TEST_CASE("Document::del_layer") {
 
   CHECK_THROWS_WITH_AS(doc.del_layer(parse_selectors("other")), doctest::Contains("No layer"), LinPipeError);
   CHECK_THROWS_WITH_AS(doc.del_layer(parse_selectors("plain_text")), doctest::Contains("Multiple layers"), LinPipeError);
+
+  doc.add_layer(std::make_unique<TokensLayer>("", &text));
+  CHECK_THROWS_WITH_AS(doc.del_layer(parse_selectors("name=plain_text")), doctest::Contains("referenced by the layer 'tokens:name=tokens'"),
+                       LinPipeError);
+  doc.del_layer(parse_selectors("tokens"));
 
   auto deleted = doc.del_layer(parse_selectors("name=plain_text"));
   CHECK(deleted.get() == &text);

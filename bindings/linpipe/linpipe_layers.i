@@ -12,6 +12,7 @@
 #include "core/layer.h"
 #include "core/selector.h"
 #include "layers/plain_text_layer.h"
+#include "layers/tokens_layer.h"
 #include "lib/json/json.h"
 %}
 
@@ -183,6 +184,100 @@ class PlainTextLayer : public Layer {
 
   /// The text of the layer.
   std::string text;
+};
+
+%typemap(pytyping) const PlainTextLayer* plain_text "PlainTextLayer | None";
+/**
+ A layer containing tokens, optionally referencing the plain text layer they
+ come from.
+
+ Every token can have a range of bytes in the plain text; a token equal to the
+ plain text in its range is not stored separately.
+
+ The tokens layer provides a `tokens` view, which accepts any number of `ref`
+ selectors, each of which must be the name of the referenced plain text layer;
+ for example, `tokens:ref=text` selects tokens of the plain text layer named
+ `text`.*/
+class TokensLayer : public Layer {
+ public:
+  LINPIPE_PYI_SIGNATURE(TokensLayer.__init__(name: "str"="", plain_text: "PlainTextLayer | None"=None))
+  /**
+   Create an empty tokens layer.
+
+   Args:
+     name: the name of the layer; the layer type is used when empty.
+     plain_text: the plain text layer the tokens come from, if any; it must be
+       a layer of the same document. It can be set only in the constructor.*/
+  explicit TokensLayer(LINPIPE_STRING_VIEW name = "", const PlainTextLayer* plain_text = nullptr);
+
+  LINPIPE_STRING_VIEW type() const;
+  std::string to_html() const;
+
+  /**
+   Return the plain text layer the tokens come from.
+
+   Returns:
+     the plain text layer the tokens come from, or `None`.*/
+  const PlainTextLayer* plain_text() const;
+
+  /**
+   Return the number of tokens.
+
+   Returns:
+     the number of tokens.*/
+  size_t num_tokens() const;
+
+  /**
+   Return the token at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the token.
+
+   Returns:
+     the token at the given index.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  LINPIPE_STRING_VIEW token(ptrdiff_t index) const;
+
+  %newobject token_range;
+  %extend {
+    /**
+     Return the range of the token at the given index.
+
+     Negative indices count from the end.
+
+     Args:
+       index: the index of the token.
+
+     Returns:
+       the range of the token in bytes of the plain text, or `None` if the token has no range.
+
+     Raises:
+       LinPipeError: if the index is out of range.*/
+    Range* token_range(ptrdiff_t index) const {
+      auto range = $self->token_range(index);
+      return range ? new Range(*range) : nullptr;
+    }
+
+    /**
+     Append a token.
+
+     Args:
+       token: the token to append.
+       range: the range of the token in bytes of the plain text, if any.
+
+     Raises:
+       LinPipeError: if the range is invalid or exceeds the plain text.*/
+    void add_token(LINPIPE_STRING_VIEW token, const Range* range = nullptr) {
+      $self->add_token(token, range ? std::optional<Range>(*range) : std::nullopt);
+    }
+  }
+
+  /// Remove all tokens.
+  void clear();
 };
 
 LINPIPE_UNIQUE_PTR_VECTOR(Layers, Layer, "A vector of layers.");

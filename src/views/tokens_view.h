@@ -1,0 +1,31 @@
+// This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+//
+// Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+// of Mathematics and Physics, Charles University in Prague, Czech Republic.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+#pragma once
+
+#include "common.h"
+#include "core/range.h"
+#include "core/view.h"
+
+namespace linpipe {
+
+class TokensView : public TypedView<TokensView> {
+ public:
+  static constexpr std::string_view TYPE = "tokens";
+
+  // Negative indices count from the end; an index out of range throws.
+  virtual size_t num_tokens() const = 0;
+  virtual std::string_view token(ptrdiff_t index) const = 0;
+  virtual std::optional<Range> token_range(ptrdiff_t index) const = 0;
+
+ protected:
+  explicit TokensView(const Layer* layer) : TypedView(layer) {}
+};
+
+} // namespace linpipe
