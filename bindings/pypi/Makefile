@@ -9,6 +9,8 @@
 
 include ../../scripts/Makefile.python
 
+VENV := venv/.requirements_installed
+
 .PHONY: all
 all:
 
@@ -27,16 +29,22 @@ sources:
 	make --no-print-directory -sC ../../src sources | sed 's@^@src/@' >CMakeLists.sources
 
 .PHONY: sdist wheel
-sdist: prepare
+sdist: prepare | $(VENV)
 	venv/bin/python -m build --sdist
-wheel: prepare
+wheel: prepare | $(VENV)
 	venv/bin/python -m build --wheel
 
 .PHONY: venv einstall
-venv:
-	[ -d venv/ ] || $(PYTHON) -m venv venv
-	venv/bin/pip install scikit-build-core ninja build
-einstall: prepare
+$(VENV): pyproject.toml
+	$(PYTHON) -m venv venv
+	venv/bin/pip install build
+	venv/bin/python -c "import build; open('venv/requirements.txt', 'w').write(''.join(r + chr(10) for r in build.ProjectBuilder('.').build_system_requires))"
+	venv/bin/pip install -r venv/requirements.txt
+	venv/bin/python -c "import build; b = build.ProjectBuilder('.'); open('venv/requirements.txt', 'w').write(''.join(r + chr(10) for r in sorted(b.build_system_requires | b.get_requires_for_build('editable'))))"
+	venv/bin/pip install -r venv/requirements.txt
+	touch $@
+venv: $(VENV)
+einstall: prepare | $(VENV)
 	venv/bin/pip install --no-build-isolation -Ceditable.rebuild=true -ve .
 
 .PHONY: clean
