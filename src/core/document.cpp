@@ -18,6 +18,10 @@ const Layer& Document::append_layer(std::unique_ptr<Layer> layer) {
   if (!layer)
     throw LinPipeError("Cannot add a null layer to a document");
 
+  for (const Layer* reference : layer->references())
+    if (std::ranges::none_of(layers_, [reference](const std::unique_ptr<Layer>& layer) { return layer.get() == reference; }))
+      throw LinPipeError("Cannot add the layer '{}:name={}' referencing a layer not in the document", layer->type(), layer->name);
+
   if (layer->name.empty())
     layer->name = layer->type();
 
@@ -52,6 +56,10 @@ std::unique_ptr<Layer> Document::del_layer(std::span<const Selector> selectors) 
     throw LinPipeError("No layer of the document matches the selectors '{}'", selectors);
   if (std::ranges::any_of(std::next(layer), layers_.end(), matches))
     throw LinPipeError("Multiple layers of the document match the selectors '{}'", selectors);
+  for (const auto& later : std::ranges::subrange(std::next(layer), layers_.end()))
+    if (auto references = later->references(); std::ranges::find(references, layer->get()) != references.end())
+      throw LinPipeError("Cannot delete the layer '{}:name={}' referenced by the layer '{}:name={}'", (*layer)->type(), (*layer)->name,
+                         later->type(), later->name);
 
   auto deleted = std::move(*layer);
   layers_.erase(layer);

@@ -32,11 +32,18 @@ class Document {
      of a newly created layer. An unnamed layer is named by its type, and
      a duplicate name is made unique by appending `_2`, `_3`, ...
 
+     The layer can reference only layers already in the document; therefore,
+     the referenced layers must be added first, and the references must be set
+     to the layers returned by this method, not to the original layers.
+
      Args:
        layer: the layer to add.
 
      Returns:
-       a reference to the added layer, which is owned by the document and must not be modified.*/
+       a reference to the added layer, which is owned by the document and must not be modified.
+
+     Raises:
+       LinPipeError: if the layer references a layer not in the document.*/
     const Layer& add_layer(Layer& layer) { return $self->add_layer(layer.move_to_unique()); }
   }
 
@@ -70,7 +77,8 @@ class Document {
        the removed layer.
 
      Raises:
-       LinPipeError: if no layer or multiple layers match the selectors, or if the selectors are invalid.*/
+       LinPipeError: if no layer or multiple layers match the selectors, if the selectors are invalid,
+         or if the matching layer is referenced by another layer.*/
     Layer* del_layer(LINPIPE_STRING_VIEW selectors) { return $self->del_layer(parse_selectors(selectors)).release(); }
   }
 

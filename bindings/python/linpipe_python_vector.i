@@ -51,7 +51,7 @@ static void* linpipe_vector_element(PyObject* element, swig_type_info* type, con
 %}
 %typemap(in, numinputs=0, noblock=1) PyObject** LINPIPE_SELF { $1 = &$self; }
 
-// The part common to both the regular and the unique_ptr vectors.
+// The part common to all vectors.
 %define %_linpipe_python_vector(Vector, Name, Type, PyType, Doc)
 %ignore Vector::vector();
 %feature("compactdefaultargs") Vector::vector;
@@ -227,6 +227,70 @@ Raises:
   }
   const Type& __getitem__(long long index) const { return (*$self)[%_linpipe_python_vector_index(index)]; }
   void __setitem__(long long index, const Type& value) { (*$self)[linpipe_vector_index(index, $self->size())] = value; }
+}
+%enddef
+
+%define LINPIPE_PTR_VECTOR_CUSTOMIZE(Name, Type, Doc)
+%traits_swigtype(Type);
+%fragment(SWIG_Traits_frag(Type));
+%ignore std::vector<const Type*>::vector(const std::vector<const Type*>&);
+%_linpipe_python_vector(std::vector<const Type*>, Name, Type, Type, Doc)
+%feature("docstring") std::vector<const Type*>::vector %{Create a new Name, optionally containing references to the given values.
+
+The given values are stored as references, so they must outlive the vector.
+
+Args:
+  values: the values to reference.%}
+%feature("docstring") std::vector<const Type*>::__setitem__ %{Replace the element at the given index by a reference to the given value.
+
+Negative indices count from the end. The given value is stored as a reference,
+so it must outlive the vector.
+
+Args:
+  index: the index of the element.
+  value: the value to reference.
+
+Raises:
+  IndexError: if the index is out of range.%}
+%feature("docstring") std::vector<const Type*>::insert %{Insert a reference to the given value before the element at the given index.
+
+Negative indices count from the end; the index may also be equal to the number
+of elements, which appends the reference. The given value is stored as
+a reference, so it must outlive the vector.
+
+Args:
+  index: the index of the new element.
+  value: the value to reference.
+
+Raises:
+  IndexError: if the index is out of range.%}
+%feature("docstring") std::vector<const Type*>::push_back %{Append a reference to the given value.
+
+The given value is stored as a reference, so it must outlive the vector.
+
+Args:
+  value: the value to reference.%}
+%feature("docstring") std::vector<const Type*>::set %{Replace the element at the given index by a reference to the given value.
+
+Negative indices count from the end. The given value is stored as a reference,
+so it must outlive the vector.
+
+Args:
+  index: the index of the element.
+  value: the value to reference.
+
+Raises:
+  IndexError: if the index is out of range.%}
+%extend std::vector<const Type*> {
+  vector(PyObject* values = nullptr) {
+    LinPipePythonItems items(values);
+    auto vector = std::make_unique<std::vector<const Type*>>();
+    for (PyObject* item : items.items())
+      vector->push_back(static_cast<const Type*>(linpipe_vector_element(item, swig::type_info<Type>(), #Name, #Type)));
+    return vector.release();
+  }
+  const Type& __getitem__(long long index) const { return *(*$self)[%_linpipe_python_vector_index(index)]; }
+  void __setitem__(long long index, const Type& value) { (*$self)[linpipe_vector_index(index, $self->size())] = &value; }
 }
 %enddef
 

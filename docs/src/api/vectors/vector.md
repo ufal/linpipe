@@ -28,6 +28,13 @@ inserted values, and the methods returning elements return their copies;
 therefore, modifying a returned value does not modify the vector, and the
 inserted values stay independent of the vector.
 
+### Vectors of References
+
+A vector of references, like [LayerReferences][linpipe.LayerReferences], stores
+references to the inserted values, and the methods returning elements return
+references to the original values, which must not be modified; therefore, the
+inserted values must be kept alive as long as the vector is used.
+
 ### Vectors of Uniquely-Owned Objects
 
 A vector of uniquely-owned objects, like [Documents][linpipe.Documents], stores every

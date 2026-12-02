@@ -8,15 +8,34 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 %{
+#include "core/document.h"
 #include "core/layer.h"
 #include "core/selector.h"
 #include "layers/plain_text_layer.h"
 #include "lib/json/json.h"
 %}
 
+class Document;
+class Layer;
+
+// Defined before the Layer class, whose references method returns it.
+LINPIPE_PTR_VECTOR(LayerReferences, Layer, "A vector of references to layers.");
+
 /**
  A base class of all LinPipe layers.
- */
+
+ A layer can reference earlier layers of the same document. The layer objects
+ come in three kinds:
+
+ - standalone layers, created by the constructors, [linpipe.Layer.create][],
+   [linpipe.Layer.create_from_json][], or returned by [linpipe.Document.del_layer][],
+   which are owned by the object itself and can be modified;
+ - layers of a document, returned by [linpipe.Document.add_layer][],
+   [linpipe.Document.get_layer][], and [linpipe.Document.layers][], which are owned
+   by the document, so the document must outlive them, and must not be modified;
+ - referenced layers, returned by [linpipe.Layer.references][], which are owned by
+   the document of the referencing layer, so the document must outlive them, and
+   must not be modified.*/
 class Layer {
  public:
   LINPIPE_PYI_SIGNATURE(Layer.create(type: "str", name: "str"=""))
@@ -34,19 +53,29 @@ class Layer {
     static Layer* create(LINPIPE_STRING_VIEW type, LINPIPE_STRING_VIEW name = "") { return Layer::create(type, name).release(); }
   }
 
+  LINPIPE_PYI_SIGNATURE(Layer.create_from_json(json: "str", document: "Document | None"=None))
   %newobject create_from_json;
   %extend {
     /**
      Create a new layer from its JSON representation.
 
+     The references to other layers are stored in the JSON as layer names, which
+     are resolved to the layers of the given document; the document must
+     therefore outlive the created layer.
+
      Args:
        json: the JSON representation of the layer, as produced by [linpipe.Layer.to_json][].
+       document: the document whose layers are referenced by the created layer; required
+         only when the JSON contains any references.
 
      Returns:
-       a new layer described by the given JSON.*/
-    static Layer* create_from_json(LINPIPE_STRING_VIEW json) {
+       a new layer described by the given JSON.
+
+     Raises:
+       LinPipeError: if the JSON is invalid, or if a reference cannot be resolved.*/
+    static Layer* create_from_json(LINPIPE_STRING_VIEW json, const Document* document = nullptr) {
       Json parsed = Json::parse(json);
-      return Layer::create_from_json(parsed).release();
+      return Layer::create_from_json(parsed, document).release();
     }
   }
 
@@ -86,6 +115,16 @@ class Layer {
   std::string license;
   /// The creation time of the layer as an ISO 8601 date-time in UTC, e.g., 2026-01-01T12:00:00Z.
   std::string timestamp;
+
+  /**
+   Return the layers referenced by this layer.
+
+   The referenced layers are earlier layers of the same document, so the
+   document must outlive them.
+
+   Returns:
+     the non-null referenced layers.*/
+  std::vector<const Layer*> references() const;
 
   %extend {
     /**
