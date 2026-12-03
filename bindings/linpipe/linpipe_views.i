@@ -16,8 +16,9 @@
 /**
  A base class of all LinPipe views.
 
- A view provides access to the data of a layer; it refers to the layer,
- so the layer must outlive it.*/
+ A view provides access to the data of the layer it was created from
+ (see [linpipe.Layer.create_view][]); it refers to the layer, so the layer
+ must outlive it.*/
 class View {
  public:
   /**
@@ -28,11 +29,11 @@ class View {
   virtual LINPIPE_STRING_VIEW type() const = 0;
 
   /**
-   Return the layer underlying the view.
+   Return the layer the view was created from.
 
    Returns:
-     the layer the view provides access to, or `None` if the view is not backed by a single layer.*/
-  const Layer* layer() const;
+     a reference to the layer the view provides access to, which must not be modified.*/
+  const Layer& layer() const;
 };
 
 /**
