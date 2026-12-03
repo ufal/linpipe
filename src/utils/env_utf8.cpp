@@ -7,6 +7,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+#include <charconv>
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -87,6 +89,19 @@ std::optional<std::filesystem::path> getenv_utf8_path(const char* name) {
   auto value = getenv_utf8(name);
   if (!value || value->empty()) return std::nullopt;
   return {path_from_utf8(*value)};
+}
+
+int getenv_int(const char* name, int default_value) {
+  auto value = getenv_utf8(name);
+  if (!value) return default_value;
+
+  int result = 0;
+  auto [ptr, ec] = std::from_chars(value->data(), value->data() + value->size(), result);
+  if (ec != std::errc() || ptr != value->data() + value->size()) {
+    LOG(WARN, "Ignoring an invalid value '{}' of {}, using the default {}", *value, name, default_value);
+    return default_value;
+  }
+  return result;
 }
 
 bool setenv_utf8(const char* name, const char* value) {
