@@ -17,9 +17,9 @@ namespace {
 
 class PlainTextLayerView : public PlainTextView {
  public:
-  explicit PlainTextLayerView(const PlainTextLayer& layer) : PlainTextView(&layer) {}
+  explicit PlainTextLayerView(const PlainTextLayer& layer) : PlainTextView(layer) {}
 
-  std::string_view text() const override { return static_cast<const PlainTextLayer*>(layer())->text; }
+  std::string_view text() const override { return static_cast<const PlainTextLayer&>(layer()).text; }
 };
 
 } // namespace

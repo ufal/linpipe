@@ -14,6 +14,8 @@
 
 namespace linpipe {
 
+// A view of a layer, created by one of the view providers of the layer; it refers to the layer,
+// so the layer must outlive it.
 class View {
  public:
   static constexpr std::string_view TYPE = "view";
@@ -22,10 +24,11 @@ class View {
 
   virtual std::string_view type() const = 0;
 
-  const Layer* layer() const { return layer_; }
+  // The layer the view was created from.
+  const Layer& layer() const { return *layer_; }
 
  protected:
-  explicit View(const Layer* layer) : layer_(layer) {}
+  explicit View(const Layer& layer) : layer_(&layer) {}
 
  private:
   const Layer* layer_;
