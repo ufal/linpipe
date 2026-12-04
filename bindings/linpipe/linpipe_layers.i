@@ -18,11 +18,6 @@
 
 class Document;
 %typemap(pytyping) const Document* document "Document | None";
-class Layer;
-
-// Defined before the Layer class, whose references method returns it.
-LINPIPE_PTR_VECTOR(LayerReferences, Layer, "A vector of references to layers.");
-
 /**
  A base class of all LinPipe layers.
 

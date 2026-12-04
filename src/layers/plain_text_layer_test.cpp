@@ -80,6 +80,7 @@ TEST_CASE("PlainTextLayer Layer::create_view") {
     CHECK(view->type() == "plain_text");
     CHECK(dynamic_cast<PlainTextView&>(*view).text() == "hello world");
     CHECK(&view->layer() == &layer);
+    CHECK(view->references() == std::vector<const Layer*>{&layer});
     CHECK(fmt::to_string(view->selectors()) == "type=plain_text");
   }
 
