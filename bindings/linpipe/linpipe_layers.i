@@ -11,6 +11,7 @@
 #include "core/document.h"
 #include "core/layer.h"
 #include "core/selector.h"
+#include "layers/labeled_token_spans_layer.h"
 #include "layers/labeled_tokens_layer.h"
 #include "layers/plain_text_layer.h"
 #include "layers/token_spans_layer.h"
@@ -473,6 +474,96 @@ class TokenSpansLayer : public Layer {
   void add_span(const Range& span);
 
   /// Remove all spans.
+  void clear();
+};
+
+/**
+ A layer containing labels of token spans of a token spans view.
+
+ Every span of the token spans view has a label, which is an empty string for
+ spans without a label. The labels can come from a tagset. Multiple labelings
+ (e.g., named entity types and Wikidata identifiers) can share the same token
+ spans.
+
+ The labeled token spans layer provides a `labeled_token_spans` view, which
+ accepts the `ref` and `tagset` selectors described in
+ [linpipe.LabeledTokenSpansView][]; for example,
+ `labeled_token_spans:tagset=conll` selects labels of the `conll` tagset. The
+ layer itself also matches these selectors (see [linpipe.Layer.matches][]).*/
+class LabeledTokenSpansLayer : public Layer {
+ public:
+  LINPIPE_PYI_SIGNATURE(LabeledTokenSpansLayer.__init__(name: "str", token_spans_view: "TokenSpansView", tagset: "str"=""))
+  %extend {
+    /**
+     Create a labeled token spans layer without labels.
+
+     The token spans view and the tagset can be set only in the constructor.
+
+     Args:
+       name: the name of the layer; the layer type is used when empty.
+       token_spans_view: the token spans view the labels belong to; it must be
+         a view of a layer of the same document. The layer keeps its own copy of
+         the view, re-created from [linpipe.View.layer][] and [linpipe.View.selectors][].
+       tagset: the tagset of the labels, empty when unknown.*/
+    LabeledTokenSpansLayer(LINPIPE_STRING_VIEW name, const TokenSpansView& token_spans_view, LINPIPE_STRING_VIEW tagset = "") {
+      return new LabeledTokenSpansLayer(name, token_spans_view.layer().create_view<TokenSpansView>(token_spans_view.selectors()), tagset);
+    }
+  }
+
+  LINPIPE_STRING_VIEW type() const;
+  std::string to_html() const;
+
+  /**
+   Return the token spans view the labels belong to.
+
+   Returns:
+     the token spans view the labels belong to, which is owned by the layer.
+
+   Raises:
+     LinPipeError: if the layer has no token spans view, which happens only for
+       an empty layer created by [linpipe.Layer.create][].*/
+  const TokenSpansView& token_spans_view() const;
+
+  /**
+   Return the tagset of the labels.
+
+   Returns:
+     the tagset of the labels, or an empty string when unknown.*/
+  LINPIPE_STRING_VIEW tagset() const;
+
+  /**
+   Return the number of spans.
+
+   Returns:
+     the number of spans of the token spans view.*/
+  size_t num_spans() const;
+
+  /**
+   Return the label of the span at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the span.
+
+   Returns:
+     the label of the span at the given index, or an empty string if the span has no label.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  LINPIPE_STRING_VIEW label(ptrdiff_t index) const;
+
+  /**
+   Append a label of the next span.
+
+   Args:
+     label: the label of the next span, or an empty string if it has no label.
+
+   Raises:
+     LinPipeError: if all spans of the token spans view already have a label.*/
+  void add_label(LINPIPE_STRING_VIEW label);
+
+  /// Remove all labels.
   void clear();
 };
 

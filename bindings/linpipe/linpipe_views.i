@@ -9,6 +9,7 @@
 
 %{
 #include "core/view.h"
+#include "views/labeled_token_spans_view.h"
 #include "views/labeled_tokens_view.h"
 #include "views/plain_text_view.h"
 #include "views/token_spans_view.h"
@@ -281,4 +282,66 @@ class TokenSpansView : public View {
    Raises:
      LinPipeError: if the index is out of range.*/
   virtual Range span(ptrdiff_t index) const = 0;
+};
+
+%typemap(pytyping) const TokenSpansView& token_spans_view "TokenSpansView";
+/**
+ A view providing labels of token spans.
+
+ The labels are indexed by the spans of a token spans view; every span has
+ a label, which is an empty string for spans without a label. The labels can
+ come from a tagset. Multiple labelings (e.g., named entity types and Wikidata
+ identifiers) can share the same token spans.
+
+ Additionally to its canonical selectors, the view matches any number of `ref`
+ selectors, whose values are selectors its token spans view must match (see
+ [linpipe.View.matches][]); for example, `ref=layer_name=entities` matches labels
+ of the spans of the layer named `entities`, and `ref=ref=layer_name=words`
+ matches labels of the spans of the tokens of the layer named `words`. The
+ canonical selectors contain the `tagset` when not empty, but the `tagset`
+ selector is matched against the property of the view, so it matches also the
+ empty tagset. For example, `labeled_token_spans:tagset=conll` matches labels of
+ the `conll` tagset, and `labeled_token_spans:tagset=` labels without a tagset.*/
+class LabeledTokenSpansView : public View {
+ public:
+  /**
+   Return the token spans view the labels belong to.
+
+   Returns:
+     the token spans view the labels belong to, which is valid as long as the
+     layer of the view.
+
+   Raises:
+     LinPipeError: if the layer has no token spans view, which happens only for
+       an empty layer created by [linpipe.Layer.create][].*/
+  virtual const TokenSpansView& token_spans_view() const = 0;
+
+  /**
+   Return the tagset of the labels.
+
+   Returns:
+     the tagset of the labels, or an empty string when unknown.*/
+  virtual LINPIPE_STRING_VIEW tagset() const = 0;
+
+  /**
+   Return the number of spans.
+
+   Returns:
+     the number of spans of the token spans view.*/
+  virtual size_t num_spans() const = 0;
+
+  /**
+   Return the label of the span at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the span.
+
+   Returns:
+     the label of the span at the given index, or an empty string if the span has no label.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  virtual LINPIPE_STRING_VIEW label(ptrdiff_t index) const = 0;
 };
