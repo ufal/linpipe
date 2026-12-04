@@ -88,7 +88,7 @@ void download_to_file(std::string_view file_url, const std::filesystem::path& pa
     return;
 
   // Disallow AUTO compression, throws on invalid compression name.
-  auto file_compression = compression_from_name(compression, false);
+  auto file_compression = Compression::from_name(compression, false);
 
   std::error_code ec;
   std::filesystem::create_directories(path.parent_path(), ec);

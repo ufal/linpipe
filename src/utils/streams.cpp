@@ -8,6 +8,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "lib/xz_stream.h"
+#include "utils/str_icase.h"
 #include "utils/streams.h"
 
 namespace linpipe {
@@ -52,15 +53,15 @@ class CheckedOStreamBuf : public std::streambuf {
 } // namespace
 
 // Compression
-Compression compression_from_name(std::string_view name, bool allow_auto, std::source_location location) {
-  if (name == "auto" && allow_auto) return Compression::AUTO;
-  if (name.empty() || name == "none") return Compression::NONE;
-  if (name == "xz") return Compression::XZ;
+Compression Compression::from_name(std::string_view name, bool allow_auto, std::source_location location) {
+  if (allow_auto && str_ascii_icase_eq(name, "auto")) return Compression::AUTO;
+  if (name.empty() || str_ascii_icase_eq(name, "none")) return Compression::NONE;
+  if (str_ascii_icase_eq(name, "xz")) return Compression::XZ;
   throw LinPipeError(location, "Unsupported compression '{}'", name);
 }
 
-std::string_view compression_name(Compression compression, std::source_location location) {
-  switch (compression) {
+std::string_view Compression::name(std::source_location location) const {
+  switch (value_) {
     case Compression::AUTO:
       return "auto";
     case Compression::NONE:
@@ -68,11 +69,15 @@ std::string_view compression_name(Compression compression, std::source_location 
     case Compression::XZ:
       return "xz";
   }
-  throw LinPipeError(location, "Unsupported compression value '{}'", static_cast<int>(compression));
+  throw LinPipeError(location, "Unsupported compression value '{}'", static_cast<int>(value_));
 }
 
-Compression compression_from_path(const std::filesystem::path& path) {
-  return path.extension() == ".xz" ? Compression::XZ : Compression::NONE;
+Compression Compression::from_path(const std::filesystem::path& path) {
+  // The native extension is compared directly, because converting it to UTF-8 might fail on Windows.
+  auto extension = path.extension();
+  const auto& native = extension.native();
+  bool xz = native.size() == 3 && native[0] == '.' && (native[1] == 'x' || native[1] == 'X') && (native[2] == 'z' || native[2] == 'Z');
+  return xz ? Compression::XZ : Compression::NONE;
 }
 
 // InputStream
@@ -101,7 +106,7 @@ std::unique_ptr<InputStream::Codec> InputStream::Codec::create(std::istream& sou
     case Compression::XZ:
       return std::make_unique<XZ>(source, location);
     default:
-      throw LinPipeError(location, "Unsupported compression '{}' for input stream", compression_name(compression));
+      throw LinPipeError(location, "Unsupported compression '{}' for input stream", compression.name());
   }
 }
 
@@ -113,7 +118,7 @@ InputStream::InputStream(std::istream& source, Compression compression, std::sou
 InputStream::InputStream(const std::filesystem::path& path, std::ios::openmode openmode, Compression compression, std::source_location location)
     : std::istream(nullptr), location_(location), path_(path) {
   if (compression == Compression::AUTO)
-    compression = compression_from_path(path);
+    compression = Compression::from_path(path);
   if (compression != Compression::NONE)
     openmode |= std::ios::binary;
 
@@ -202,7 +207,7 @@ std::unique_ptr<OutputStream::Codec> OutputStream::Codec::create(std::ostream& t
     case Compression::XZ:
       return std::make_unique<XZ>(target, mode, location);
     default:
-      throw LinPipeError(location, "Unsupported compression '{}' for output stream", compression_name(compression));
+      throw LinPipeError(location, "Unsupported compression '{}' for output stream", compression.name());
   }
 }
 
@@ -216,7 +221,7 @@ OutputStream::OutputStream(const std::filesystem::path& path, std::ios::openmode
   if (compression == Compression::AUTO) {
     if (mode == CompressionMode::DECOMPRESS)
       throw LinPipeError(location_, "Cannot use automatic compression detection when decompressing to file {}", path);
-    compression = compression_from_path(path);
+    compression = Compression::from_path(path);
   }
   if (compression != Compression::NONE)
     openmode |= std::ios::binary;
