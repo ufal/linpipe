@@ -26,12 +26,15 @@ class View {
 
   // The layer the view was created from.
   const Layer& layer() const { return *layer_; }
+  // The canonical selectors re-creating an equivalent view by layer().create_view.
+  std::span<const Selector> selectors() const { return selectors_; }
 
  protected:
-  explicit View(const Layer& layer) : layer_(&layer) {}
+  View(const Layer& layer, std::vector<Selector> selectors) : layer_(&layer), selectors_(std::move(selectors)) {}
 
  private:
   const Layer* layer_;
+  std::vector<Selector> selectors_;
 };
 
 template<typename T, typename Base = View>

@@ -21,7 +21,7 @@ class View;
 // A view provider offers selectors, where a value "*" accepts any value of the given key (and also its absence).
 // The create method receives all the view selectors and the document (which may be nullptr), so it can interpret
 // the accepted values; it returns nullptr if the view cannot be created, and throws only on real errors.
-// The created views must be views of the given layer.
+// The created views must be views of the given layer, with canonical selectors re-creating an equivalent view.
 struct ViewProvider {
   std::vector<Selector> selectors;
   std::unique_ptr<View> (*create)(const Layer& layer, std::span<const Selector> selectors, const Document* document);

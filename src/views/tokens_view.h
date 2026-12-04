@@ -25,7 +25,7 @@ class TokensView : public TypedView<TokensView> {
   virtual std::optional<Range> token_range(ptrdiff_t index) const = 0;
 
  protected:
-  explicit TokensView(const Layer& layer) : TypedView(layer) {}
+  TokensView(const Layer& layer, std::vector<Selector> selectors) : TypedView(layer, std::move(selectors)) {}
 };
 
 } // namespace linpipe
