@@ -149,7 +149,27 @@ void download_to_file(std::string_view file_url, const std::filesystem::path& pa
   // The lock is released by the FileLock destructor.
 }
 
+// Check that the "format_version" of the given JSON is a positive integer at most the given latest format version.
+void check_format_version(const Json& json, int latest, std::string_view description, const std::filesystem::path& path) {
+  if (!json.is_object() || !json.contains("format_version"))
+    throw LinPipeError("The {} {} has no format_version", description, path);
+  const Json& version = json["format_version"];
+  if (!version.is_number_integer() || (version.is_number_unsigned() ? version.get<uint64_t>() == 0 : version.get<int64_t>() < 1))
+    throw LinPipeError("The {} {} has an invalid format_version value {}; the format version must be a positive integer",
+                       description, path, version.dump());
+  if (version.get<uint64_t>() > static_cast<uint64_t>(latest))
+    throw LinPipeError("The {} {} has format_version {}, but this LinPipe supports format versions up to {}; "
+                       "please upgrade to a newer version of LinPipe",
+                       description, path, version.get<uint64_t>(), latest);
+}
+
 } // namespace
+
+Json AssetDownloader::load_asset_json(const std::filesystem::path& path) const {
+  auto json = json_parse_path(path);
+  check_format_version(json, ASSET_FORMAT_VERSION_LATEST, family_, path);
+  return json;
+}
 
 void AssetDownloader::download_asset(std::string_view asset_name) {
   auto asset_dir = cache_dir() / path_from_utf8(asset_name);
@@ -165,7 +185,7 @@ void AssetDownloader::download_asset(std::string_view asset_name) {
     const auto& asset_json_url = json_get<const std::string&>(*entry, "url");
     download_to_file(asset_json_url, json_path);
   }
-  auto json = json_parse_path(json_path);
+  auto json = load_asset_json(json_path);
 
   // Download all files of the asset, if any.
   if (!json.contains("files"))
@@ -188,6 +208,7 @@ const Json& AssetDownloader::assets_json() {
     if (!offline_mode())
       download_to_file(assets_json_url_, path, {}, {}, {}, true);
     assets_json_ = json_parse_path(path);
+    check_format_version(assets_json_, ASSETS_FORMAT_VERSION_LATEST, fmt::format("{} index", family_), path);
 
     // The entries must have unique names and be sorted from the newest to the oldest.
     assets_entries_.clear();
@@ -248,7 +269,7 @@ std::optional<std::filesystem::path> AssetDownloader::get_downloaded_asset(std::
     return std::nullopt;
 
   auto json_path = *asset_dir / path_from_utf8(fmt::format("{}.json", family_));
-  auto json = json_parse_path(json_path);
+  auto json = load_asset_json(json_path);
   if (json.contains("requirements"))
     for (const auto& requirement : json_extract<std::vector<std::string>>(json, "requirements"))
       if (!get_downloaded_asset(requirement, seen_assets))
@@ -266,7 +287,7 @@ std::optional<std::filesystem::path> AssetDownloader::get_single_downloaded_asse
   if (!is_downloaded_file(json_path))
     return std::nullopt;
 
-  auto json = json_parse_path(json_path);
+  auto json = load_asset_json(json_path);
   if (!json.contains("files"))
     return asset_dir;
   for (auto& file : json_get_array(json, "files")) {
@@ -305,7 +326,7 @@ std::filesystem::path AssetDownloader::get_asset(std::string_view asset_name, st
   auto asset_dir = get_single_asset(asset_name);
 
   auto json_path = asset_dir / path_from_utf8(fmt::format("{}.json", family_));
-  auto json = json_parse_path(json_path);
+  auto json = load_asset_json(json_path);
   if (json.contains("requirements"))
     for (const auto& requirement : json_extract<std::vector<std::string>>(json, "requirements"))
       get_asset(requirement, seen_assets);

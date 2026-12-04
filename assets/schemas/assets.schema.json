@@ -5,6 +5,11 @@
   "description": "A timestamped index of available LinPipe assets. Each entry summarizes one asset and links to its full config; the entry fields are copied from that config. Indices of specific asset kinds (such as models.schema.json) have the same structure with additional entry fields.",
   "type": "object",
   "properties": {
+    "format_version": {
+      "description": "The version of the index format; LinPipe refuses to load a version newer than it supports.",
+      "type": "integer",
+      "minimum": 1
+    },
     "timestamp": {
       "description": "When this index was generated (ISO 8601 date-time).",
       "type": "string",
@@ -49,5 +54,5 @@
       }
     }
   },
-  "required": ["timestamp", "entries"]
+  "required": ["format_version", "timestamp", "entries"]
 }
