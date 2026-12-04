@@ -11,6 +11,7 @@
 #include "core/document.h"
 #include "core/layer.h"
 #include "core/selector.h"
+#include "layers/labeled_tokens_layer.h"
 #include "layers/plain_text_layer.h"
 #include "layers/tokens_layer.h"
 #include "lib/json/json.h"
@@ -135,7 +136,8 @@ class Layer {
 
      All layers support the `type` (also used when the key is missing), `name`,
      and `model` selectors; specific layers may support additional ones, e.g.,
-     the `ref` selectors of [linpipe.TokensLayer][].
+     the `ref` selectors of [linpipe.TokensLayer][] or the `tagset` selector of
+     [linpipe.LabeledTokensLayer][].
 
      Args:
        selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;
@@ -281,6 +283,112 @@ class TokensLayer : public Layer {
   }
 
   /// Remove all tokens.
+  void clear();
+};
+
+/**
+ A layer containing labels of tokens of a tokens view.
+
+ Every token of the tokens view has a label, which is an empty string for tokens
+ without a label. The labels can come from a tagset and can encode spans using
+ a span encoding, one of `NONE`, `IOB`, and `BIO`, see
+ [linpipe.LabeledTokensView.span_encoding][].
+
+ The labeled tokens layer provides a `labeled_tokens` view, which accepts the
+ `ref`, `tagset`, and `span_encoding` selectors described in
+ [linpipe.LabeledTokensView][]; for example, `labeled_tokens:tagset=upos` selects
+ labels of the `upos` tagset. The layer itself also matches these selectors (see
+ [linpipe.Layer.matches][]).*/
+class LabeledTokensLayer : public Layer {
+ public:
+  LINPIPE_PYI_SIGNATURE(LabeledTokensLayer.__init__(name: "str", tokens_view: "TokensView", tagset: "str"="", span_encoding: "str"="NONE"))
+  %extend {
+    /**
+     Create a labeled tokens layer without labels.
+
+     The tokens view, the tagset, and the span encoding can be set only in the constructor.
+
+     Args:
+       name: the name of the layer; the layer type is used when empty.
+       tokens_view: the tokens view the labels belong to; it must be a view of
+         a layer of the same document. The layer keeps its own copy of the view,
+         re-created from [linpipe.View.layer][] and [linpipe.View.selectors][].
+       tagset: the tagset of the labels, empty when unknown.
+       span_encoding: the span encoding of the labels, one of `NONE`, `IOB`,
+         and `BIO`, matched case-insensitively.
+
+     Raises:
+       LinPipeError: if the span encoding is not supported.*/
+    LabeledTokensLayer(LINPIPE_STRING_VIEW name, const TokensView& tokens_view, LINPIPE_STRING_VIEW tagset = "",
+                       LINPIPE_STRING_VIEW span_encoding = "NONE") {
+      return new LabeledTokensLayer(name, tokens_view.layer().create_view<TokensView>(tokens_view.selectors()), tagset,
+                                    SpanEncoding::from_name(span_encoding));
+    }
+  }
+
+  LINPIPE_STRING_VIEW type() const;
+  std::string to_html() const;
+
+  /**
+   Return the tokens view the labels belong to.
+
+   Returns:
+     the tokens view the labels belong to, which is owned by the layer.
+
+   Raises:
+     LinPipeError: if the layer has no tokens view, which happens only for
+       an empty layer created by [linpipe.Layer.create][].*/
+  const TokensView& tokens_view() const;
+
+  /**
+   Return the tagset of the labels.
+
+   Returns:
+     the tagset of the labels, or an empty string when unknown.*/
+  LINPIPE_STRING_VIEW tagset() const;
+
+  %extend {
+    /**
+     Return the span encoding of the labels.
+
+     Returns:
+       the span encoding of the labels, one of `NONE`, `IOB`, and `BIO`.*/
+    LINPIPE_STRING_VIEW span_encoding() const { return LINPIPE_STRING_VIEW($self->span_encoding().name()); }
+  }
+
+  /**
+   Return the number of tokens.
+
+   Returns:
+     the number of tokens of the tokens view.*/
+  size_t num_tokens() const;
+
+  /**
+   Return the label of the token at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the token.
+
+   Returns:
+     the label of the token at the given index, or an empty string if the token has no label.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  LINPIPE_STRING_VIEW label(ptrdiff_t index) const;
+
+  /**
+   Append a label of the next token.
+
+   Args:
+     label: the label of the next token, or an empty string if it has no label.
+
+   Raises:
+     LinPipeError: if all tokens of the tokens view already have a label.*/
+  void add_label(LINPIPE_STRING_VIEW label);
+
+  /// Remove all labels.
   void clear();
 };
 
