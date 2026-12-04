@@ -43,18 +43,46 @@ void Layer::reference_to_json(Json& json, std::string_view key, const Layer* lay
   if (layer) json["references"][key] = layer->name;
 }
 
-const Layer* Layer::find_reference(const Json& json, std::string_view key, const Document* document) {
+void Layer::reference_to_json(Json& json, std::string_view key, const View* view) {
+  if (!view) return;
+  std::vector<Selector> selectors{{"layer_name", view->layer().name}};
+  selectors.insert(selectors.end(), view->selectors().begin(), view->selectors().end());
+  json["references"][key] = fmt::to_string(selectors);
+}
+
+const std::string* Layer::find_reference(const Json& json, std::string_view key, const Document* document) {
   if (!json.contains("references")) return nullptr;
   const auto& references = json_get_object(json, "references");
   if (!references.contains(key)) return nullptr;
-  const auto& name = json_get<const std::string&>(references, key);
+  const auto& reference = json_get<const std::string&>(references, key);
   if (!document)
-    throw LinPipeError("Cannot resolve the reference '{}' to the layer '{}' without a document", key, name);
+    throw LinPipeError("Cannot resolve the reference '{}' to '{}' without a document", key, reference);
+  return &reference;
+}
 
-  auto layer = std::ranges::find_if(document->layers(), [&name](const std::unique_ptr<Layer>& layer) { return layer->name == name; });
-  if (layer == document->layers().end())
+const Layer& Layer::find_referenced_layer(std::string_view name, std::string_view key, const Document& document) {
+  auto layer = std::ranges::find_if(document.layers(), [&name](const std::unique_ptr<Layer>& layer) { return layer->name == name; });
+  if (layer == document.layers().end())
     throw LinPipeError("No layer named '{}' referenced by '{}' exists in the document", name, key);
-  return layer->get();
+  return **layer;
+}
+
+const Layer* Layer::find_layer_reference(const Json& json, std::string_view key, const Document* document) {
+  const auto* reference = find_reference(json, key, document);
+  if (!reference) return nullptr;
+  return &find_referenced_layer(*reference, key, *document);
+}
+
+std::pair<const Layer*, std::vector<Selector>> Layer::find_view_reference(const Json& json, std::string_view key,
+                                                                          const Document* document) {
+  const auto* reference = find_reference(json, key, document);
+  if (!reference) return {};
+  auto selectors = parse_selectors(*reference);
+  if (selectors.empty() || selectors.front().key != "layer_name")
+    throw LinPipeError("The reference '{}' to the view '{}' does not start with a 'layer_name' selector", key, *reference);
+  const auto* layer = &find_referenced_layer(selectors.front().value, key, *document);
+  selectors.erase(selectors.begin());
+  return {layer, std::move(selectors)};
 }
 
 bool Layer::matches(std::span<const Selector> selectors) const {
