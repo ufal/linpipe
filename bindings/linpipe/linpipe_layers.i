@@ -60,9 +60,9 @@ class Layer {
     /**
      Create a new layer from its JSON representation.
 
-     The references to other layers are stored in the JSON as layer names, which
-     are resolved to the layers of the given document; the document must
-     therefore outlive the created layer.
+     The references to other layers and their views are stored in the JSON using
+     layer names, which are resolved to the layers of the given document; the
+     document must therefore outlive the created layer.
 
      Args:
        json: the JSON representation of the layer, as produced by [linpipe.Layer.to_json][].
