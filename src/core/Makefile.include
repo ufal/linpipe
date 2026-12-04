@@ -13,4 +13,5 @@ LINPIPE_OBJECTS += core/layer_factory
 LINPIPE_OBJECTS += core/selector
 
 LINPIPE_TESTS += core/document_test
+LINPIPE_TESTS += core/layer_test
 LINPIPE_TESTS += core/selector_test

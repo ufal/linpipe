@@ -74,21 +74,38 @@ class Layer {
   virtual bool matches_selector(const Selector& selector) const;
   static std::span<const ViewProvider> provided_views() { return {}; }
 
-  // Read and write the given reference in the "references" object of the JSON; a missing key and a nullptr are skipped.
+  // Read and write the given reference to a layer or a view in the "references" object of the JSON; a layer is stored
+  // by its name, a view as the selectors "layer_name=NAME:SELECTORS" with the name of its layer and its selectors.
+  // A missing key and a nullptr are skipped.
   template<std::derived_from<Layer> T>
   static const T* reference_from_json(const Json& json, std::string_view key, const Document* document);
+  template<std::derived_from<View> T>
+  static std::unique_ptr<T> reference_from_json(const Json& json, std::string_view key, const Document* document);
   static void reference_to_json(Json& json, std::string_view key, const Layer* layer);
+  static void reference_to_json(Json& json, std::string_view key, const View* view);
 
  private:
-  static const Layer* find_reference(const Json& json, std::string_view key, const Document* document);
+  static const std::string* find_reference(const Json& json, std::string_view key, const Document* document);
+  static const Layer& find_referenced_layer(std::string_view name, std::string_view key, const Document& document);
+  static const Layer* find_layer_reference(const Json& json, std::string_view key, const Document* document);
+  // The referenced layer (nullptr if the reference is missing) and the view selectors.
+  static std::pair<const Layer*, std::vector<Selector>> find_view_reference(const Json& json, std::string_view key,
+                                                                            const Document* document);
 };
 
 template<std::derived_from<Layer> T>
 const T* Layer::reference_from_json(const Json& json, std::string_view key, const Document* document) {
-  const Layer* layer = find_reference(json, key, document);
+  const Layer* layer = find_layer_reference(json, key, document);
   if (!layer) return nullptr;
   if (const auto* typed_layer = dynamic_cast<const T*>(layer)) return typed_layer;
   throw LinPipeError("The layer '{}:name={}' referenced by '{}' is not a '{}' layer", layer->type(), layer->name, key, T::TYPE);
+}
+
+template<std::derived_from<View> T>
+std::unique_ptr<T> Layer::reference_from_json(const Json& json, std::string_view key, const Document* document) {
+  auto [layer, selectors] = find_view_reference(json, key, document);
+  if (!layer) return nullptr;
+  return layer->create_view<T>(selectors, document);
 }
 
 template<std::derived_from<View> T>
