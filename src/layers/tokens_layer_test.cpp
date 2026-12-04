@@ -188,6 +188,13 @@ TEST_CASE("TokensLayer Layer::create_view") {
   CHECK(unreferenced->create_view({})->matches(parse_selectors("tokens")));
   CHECK_FALSE(unreferenced->create_view({})->matches(parse_selectors("tokens:ref=layer_name=text")));
 
+  // The layers match the "ref" selectors like their views.
+  CHECK(tokens->matches(parse_selectors("tokens:ref=layer_name=text:name=words")));
+  CHECK_FALSE(tokens->matches(parse_selectors("tokens:ref=layer_name=other")));
+  CHECK_FALSE(unreferenced->matches(parse_selectors("tokens:ref=layer_name=text")));
+  CHECK(doc.get_layer(parse_selectors("tokens:ref=layer_name=text")) == tokens);
+  CHECK(view->matches(parse_selectors("layer_ref=layer_name=text")));
+
   // The document falls back to earlier layers when a view cannot be created.
   CHECK(&doc.create_view(parse_selectors("tokens"))->layer() == unreferenced);
   CHECK(fmt::to_string(doc.create_view(parse_selectors("layer_name=other_words:tokens"))->selectors()) == "type=tokens");

@@ -131,6 +131,11 @@ std::string TokensLayer::to_html() const {
   return {};
 }
 
+bool TokensLayer::matches_selector(const Selector& selector) const {
+  if (selector.key == "ref") return plain_text_view_ && plain_text_view_->matches(parse_selectors(selector.value));
+  return Layer::matches_selector(selector);
+}
+
 size_t TokensLayer::token_index(ptrdiff_t index) const {
   auto size = static_cast<ptrdiff_t>(num_tokens());
   if (index < -size || index >= size)
