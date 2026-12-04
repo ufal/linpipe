@@ -25,4 +25,15 @@ std::vector<Selector> parse_selectors(std::string_view input, std::source_locati
   return parse_string_pairs<Selector>(input, location);
 }
 
+LayerAndViewSelectors split_layer_selectors(std::span<const Selector> selectors) {
+  static constexpr std::string_view LAYER_PREFIX = "layer_";
+  LayerAndViewSelectors split;
+  for (const auto& selector : selectors)
+    if (selector.key.starts_with(LAYER_PREFIX))
+      split.layer.push_back({selector.key.substr(LAYER_PREFIX.size()), selector.value});
+    else
+      split.view.push_back(selector);
+  return split;
+}
+
 } // namespace linpipe

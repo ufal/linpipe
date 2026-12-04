@@ -67,13 +67,7 @@ std::unique_ptr<Layer> Document::del_layer(std::span<const Selector> selectors) 
 }
 
 std::unique_ptr<View> Document::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
-  static constexpr std::string_view LAYER_PREFIX = "layer_";
-  std::vector<Selector> layer_selectors, view_selectors;
-  for (const auto& selector : selectors)
-    if (selector.key.starts_with(LAYER_PREFIX))
-      layer_selectors.push_back({selector.key.substr(LAYER_PREFIX.size()), selector.value});
-    else
-      view_selectors.push_back(selector);
+  auto [layer_selectors, view_selectors] = split_layer_selectors(selectors);
 
   for (const auto& layer : layers_ | std::views::reverse)
     if (layer->matches(layer_selectors))
