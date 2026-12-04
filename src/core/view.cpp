@@ -8,6 +8,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
+#include <functional>
 
 #include "core/view.h"
 
@@ -15,12 +16,13 @@ namespace linpipe {
 
 bool View::matches(std::span<const Selector> selectors) const {
   auto [layer_selectors, view_selectors] = split_layer_selectors(selectors);
-  auto matches_canonical = [this](const Selector& selector) {
-    return std::ranges::any_of(selectors_, [&selector](const Selector& canonical) {
-      return (selector.key == canonical.key || (selector.key.empty() && canonical.key == "type")) && selector.matches(canonical.value);
-    });
-  };
-  return layer_->matches(layer_selectors) && std::ranges::all_of(view_selectors, matches_canonical);
+  return layer_->matches(layer_selectors) && std::ranges::all_of(view_selectors, std::bind_front(&View::matches_selector, this));
+}
+
+bool View::matches_selector(const Selector& selector) const {
+  return std::ranges::any_of(selectors_, [&selector](const Selector& canonical) {
+    return (selector.key == canonical.key || (selector.key.empty() && canonical.key == "type")) && selector.matches(canonical.value);
+  });
 }
 
 } // namespace linpipe
