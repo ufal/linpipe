@@ -154,6 +154,8 @@ TEST_CASE("TokensLayer Layer::create_view") {
   CHECK(view->token(-1) == "!");
   CHECK(view->token_range(1) == Range{6, 11});
   CHECK(!view->token_range(2));
+  CHECK(fmt::to_string(view->selectors()) == "type=tokens:ref=text");
+  CHECK(&tokens->create_view(view->selectors(), &doc)->layer() == tokens);
 
   // All "ref" selectors must match the name of the referenced layer.
   for (const auto* selectors : {"tokens:ref=text", "ref=text:ref=text"})
@@ -167,6 +169,7 @@ TEST_CASE("TokensLayer Layer::create_view") {
 
   // The document falls back to earlier layers when a view cannot be created.
   CHECK(&doc.create_view(parse_selectors("tokens"))->layer() == unreferenced);
+  CHECK(fmt::to_string(doc.create_view(parse_selectors("layer_name=other_words:tokens"))->selectors()) == "type=tokens");
   CHECK(&doc.create_view(parse_selectors("tokens:ref=text"))->layer() == tokens);
 }
 
