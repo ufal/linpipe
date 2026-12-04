@@ -145,7 +145,8 @@ class TokensView : public View {
        index: the index of the token.
 
      Returns:
-       the range of the token in bytes of the plain text, or `None` if the token has no range.
+       the range of the token as byte offsets in the UTF-8 plain text, or `None` if
+       the token has no range.
 
      Raises:
        LinPipeError: if the index is out of range.*/

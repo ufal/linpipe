@@ -13,7 +13,7 @@
 
 %typemap(pytyping) Range, const Range& "Range";
 /**
- A half-open range [start, end), usually of byte offsets in a UTF-8 text.*/
+ A half-open range [start, end) of indices.*/
 struct Range {
   /// The start of the range.
   size_t start;
