@@ -1,0 +1,169 @@
+// This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+//
+// Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+// of Mathematics and Physics, Charles University in Prague, Czech Republic.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+#include "core/document.h"
+#include "layers/labeled_token_spans_layer.h"
+#include "layers/token_spans_layer.h"
+#include "layers/tokens_layer.h"
+#include "lib/doctest/doctest.h"
+#include "lib/json/json.h"
+#include "views/labeled_token_spans_view.h"
+#include "views/token_spans_view.h"
+#include "views/tokens_view.h"
+
+namespace linpipe {
+
+namespace {
+
+// The tokens "John Smith visited Prague ." with the spans "John Smith", "John", "Prague", and an empty span.
+const TokenSpansLayer* add_token_spans(Document& doc) {
+  auto tokens = std::make_unique<TokensLayer>("words");
+  for (const auto* token : {"John", "Smith", "visited", "Prague", "."}) tokens->add_token(token);
+  const auto& words = doc.add_layer(std::move(tokens));
+
+  auto spans = std::make_unique<TokenSpansLayer>("entities", words.create_view<TokensView>({}));
+  for (Range span : {Range{0, 2}, Range{0, 1}, Range{3, 4}, Range{5, 5}}) spans->add_span(span);
+  return &doc.add_layer(std::move(spans));
+}
+
+const LabeledTokenSpansLayer* add_labeled_token_spans(Document& doc, std::string_view name, const TokenSpansLayer* spans,
+                                                      std::string_view tagset, std::initializer_list<std::string_view> labels) {
+  auto layer = std::make_unique<LabeledTokenSpansLayer>(name, spans->create_view<TokenSpansView>({}), tagset);
+  for (auto label : labels) layer->add_label(label);
+  return &doc.add_layer(std::move(layer));
+}
+
+} // namespace
+
+TEST_CASE("LabeledTokenSpansLayer") {
+  LabeledTokenSpansLayer empty;
+  CHECK(empty.type() == "labeled_token_spans");
+  CHECK(empty.name == "labeled_token_spans");
+  CHECK_THROWS_WITH_AS(empty.token_spans_view(), doctest::Contains("has no token spans view"), LinPipeError);
+  CHECK(empty.tagset().empty());
+  CHECK(empty.references().empty());
+  CHECK_THROWS_AS(empty.num_spans(), LinPipeError);
+  CHECK_THROWS_AS(empty.to_json(), LinPipeError);
+  CHECK_FALSE(empty.create_view({}, nullptr, false));
+
+  auto layer = Layer::create("labeled_token_spans", "ner");
+  CHECK(layer->name == "ner");
+  CHECK(dynamic_cast<LabeledTokenSpansLayer*>(layer.get()));
+
+  // Multiple labelings of the same spans.
+  Document doc;
+  const auto* spans = add_token_spans(doc);
+  const auto* ner = add_labeled_token_spans(doc, "ner", spans, "conll", {"PER", "PER", "LOC"});
+  const auto* wikidata = add_labeled_token_spans(doc, "wikidata", spans, "", {"Q1", "", "Q1085"});
+  CHECK(&ner->token_spans_view().layer() == spans);
+  CHECK(ner->references() == std::vector<const Layer*>{spans});
+  CHECK(ner->tagset() == "conll");
+  CHECK(wikidata->tagset().empty());
+
+  CHECK(ner->num_spans() == 4);
+  CHECK(ner->label(0) == "PER");
+  CHECK(ner->label(-2) == "LOC");
+  CHECK(ner->label(3).empty());
+  CHECK(wikidata->label(1).empty());
+  CHECK(wikidata->label(2) == "Q1085");
+  CHECK_THROWS_WITH_AS(ner->label(4), doctest::Contains("out of range"), LinPipeError);
+  CHECK_THROWS_WITH_AS(ner->label(-5), doctest::Contains("out of range"), LinPipeError);
+
+  LabeledTokenSpansLayer full("full", spans->create_view<TokenSpansView>({}));
+  for (int i = 0; i < 4; i++) full.add_label("X");
+  CHECK_THROWS_WITH_AS(full.add_label("X"), doctest::Contains("Cannot add a label of span 4"), LinPipeError);
+  full.clear();
+  CHECK(full.label(0).empty());
+  full.add_label("Y");
+  CHECK(full.label(0) == "Y");
+}
+
+TEST_CASE("LabeledTokenSpansLayer JSON") {
+  Document doc;
+  const auto* spans = add_token_spans(doc);
+  const auto* ner = add_labeled_token_spans(doc, "ner", spans, "conll", {"PER", "", "LOC", ""});
+
+  Json json = ner->to_json();
+  CHECK(json == Json::parse(R"({"type": "labeled_token_spans", "name": "ner",
+                                "references": {"token_spans_view": "layer_name=entities:type=token_spans"},
+                                "tagset": "conll", "labels": ["PER", "", "LOC", ""]})"));
+
+  Json copy = json;
+  auto loaded = Layer::create_from_json(copy, &doc);
+  const auto& loaded_ner = dynamic_cast<const LabeledTokenSpansLayer&>(*loaded);
+  CHECK(&loaded_ner.token_spans_view().layer() == spans);
+  CHECK(loaded_ner.to_json() == json);
+
+  // The trailing empty labels are kept, so add_label continues after them.
+  copy = json;
+  copy["labels"] = Json::array({"PER", ""});
+  loaded = Layer::create_from_json(copy, &doc);
+  CHECK(loaded->to_json()["labels"] == Json::array({"PER", ""}));
+  dynamic_cast<LabeledTokenSpansLayer&>(*loaded).add_label("LOC");
+  CHECK(dynamic_cast<LabeledTokenSpansLayer&>(*loaded).label(2) == "LOC");
+
+  copy = json;
+  copy.erase("references");
+  CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("has no 'token_spans_view' reference"), LinPipeError);
+  copy = json;
+  copy["labels"] = Json::array({"X", "X", "X", "X", "X"});
+  CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("has 5 labels, but only 4 spans"), LinPipeError);
+
+  // Without labels and a tagset, only the reference is stored; empty labels are stored.
+  LabeledTokenSpansLayer unlabeled("unlabeled", spans->create_view<TokenSpansView>({}));
+  CHECK(unlabeled.to_json() == Json::parse(R"({"type": "labeled_token_spans", "name": "unlabeled",
+                                               "references": {"token_spans_view": "layer_name=entities:type=token_spans"}})"));
+  unlabeled.add_label("");
+  CHECK(unlabeled.to_json()["labels"] == Json::array({""}));
+
+  // Labels exceeding the spans (possible only by modifying the referenced layer) are not serialized.
+  TokenSpansLayer shrinking("shrinking", spans->tokens_view().layer().create_view<TokensView>({}));
+  shrinking.add_span({0, 1});
+  LabeledTokenSpansLayer exceeding("exceeding", shrinking.create_view<TokenSpansView>({}));
+  exceeding.add_label("X");
+  shrinking.clear();
+  CHECK_THROWS_WITH_AS(exceeding.to_json(), doctest::Contains("has 1 labels, but only 0 spans"), LinPipeError);
+}
+
+TEST_CASE("LabeledTokenSpansLayer Layer::create_view") {
+  Document doc;
+  const auto* spans = add_token_spans(doc);
+  const auto* ner = add_labeled_token_spans(doc, "ner", spans, "conll", {"PER", "PER", "LOC"});
+  const auto* wikidata = add_labeled_token_spans(doc, "wikidata", spans, "", {"Q1"});
+
+  auto view = ner->create_view<LabeledTokenSpansView>({});
+  CHECK(&view->layer() == ner);
+  CHECK(&view->token_spans_view().layer() == spans);
+  CHECK(view->tagset() == "conll");
+  CHECK(view->num_spans() == 4);
+  CHECK(view->label(0) == "PER");
+  CHECK(view->label(-1).empty());
+  CHECK(fmt::to_string(view->selectors()) == "type=labeled_token_spans:tagset=conll");
+  CHECK(&ner->create_view(view->selectors(), &doc)->layer() == ner);
+  CHECK(fmt::to_string(wikidata->create_view({})->selectors()) == "type=labeled_token_spans");
+
+  // The "ref" selectors can be nested to reach the tokens.
+  for (const auto* selectors : {"labeled_token_spans:ref=layer_name=entities", "ref=ref=layer_name=words", "tagset=CoNLL"})
+    CHECK(ner->create_view(parse_selectors(selectors), nullptr, false));
+  for (const auto* selectors : {"ref=layer_name=words", "ref=ref=layer_name=other", "tagset=", "tagset=upos"})
+    CHECK_FALSE(ner->create_view(parse_selectors(selectors), nullptr, false));
+  CHECK(wikidata->create_view({})->matches(parse_selectors("labeled_token_spans:tagset=")));
+
+  // The layers match the "ref" and "tagset" selectors like their views.
+  CHECK(ner->matches(parse_selectors("labeled_token_spans:ref=layer_name=entities:tagset=conll")));
+  CHECK(wikidata->matches(parse_selectors("tagset=")));
+  CHECK_FALSE(ner->matches(parse_selectors("tagset=")));
+  CHECK_FALSE(LabeledTokenSpansLayer().matches(parse_selectors("ref=token_spans")));
+  CHECK(doc.get_layer(parse_selectors("labeled_token_spans:tagset=conll")) == ner);
+
+  CHECK(&doc.create_view(parse_selectors("labeled_token_spans"))->layer() == wikidata);
+  CHECK(&doc.create_view(parse_selectors("labeled_token_spans:tagset=conll"))->layer() == ner);
+}
+
+} // namespace linpipe
