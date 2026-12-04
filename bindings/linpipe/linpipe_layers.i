@@ -191,8 +191,8 @@ class PlainTextLayer : public Layer {
  A layer containing tokens, optionally referencing the plain text view they
  come from.
 
- Every token can have a range of bytes in the plain text; a token equal to the
- plain text in its range is not stored separately.
+ Every token can have a range of byte offsets in the UTF-8 plain text; a token
+ equal to the plain text in its range is not stored separately.
 
  The tokens layer provides a `tokens` view, which accepts the `ref` selectors
  described in [linpipe.TokensView][]; for example, `tokens:ref=layer_name=text`
@@ -259,7 +259,8 @@ class TokensLayer : public Layer {
        index: the index of the token.
 
      Returns:
-       the range of the token in bytes of the plain text, or `None` if the token has no range.
+       the range of the token as byte offsets in the UTF-8 plain text, or `None` if
+       the token has no range.
 
      Raises:
        LinPipeError: if the index is out of range.*/
@@ -273,7 +274,7 @@ class TokensLayer : public Layer {
 
      Args:
        token: the token to append.
-       range: the range of the token in bytes of the plain text, if any.
+       range: the range of the token as byte offsets in the UTF-8 plain text, if any.
 
      Raises:
        LinPipeError: if the range is invalid or exceeds the plain text.*/
