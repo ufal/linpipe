@@ -57,6 +57,21 @@ Batches read_batches(std::string_view data, StreamLimit limit) {
 
 } // namespace
 
+TEST_CASE("Compression names") {
+  CHECK(compression_from_name("auto") == Compression::AUTO);
+  CHECK(compression_from_name("") == Compression::NONE);
+  CHECK(compression_from_name("None") == Compression::NONE);
+  CHECK(compression_from_name("XZ") == Compression::XZ);
+  CHECK_THROWS_AS(compression_from_name("AUTO", false), LinPipeError);
+  CHECK_THROWS_AS(compression_from_name("gzip"), LinPipeError);
+  CHECK(compression_name(Compression::XZ) == "xz");
+
+  CHECK(compression_from_path("data.xz") == Compression::XZ);
+  CHECK(compression_from_path("data.XZ") == Compression::XZ);
+  CHECK(compression_from_path("data.txt") == Compression::NONE);
+  CHECK(compression_from_path("xz") == Compression::NONE);
+}
+
 TEST_CASE("OutputStream without compression") {
   std::ostringstream target;
   OutputStream os(target);
