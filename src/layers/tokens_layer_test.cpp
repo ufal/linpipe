@@ -166,6 +166,8 @@ TEST_CASE("TokensLayer Layer::create_view") {
   CHECK(view->token(-1) == "!");
   CHECK(view->token_range(1) == Range{6, 11});
   CHECK(!view->token_range(2));
+  CHECK(view->plain_text_view() == tokens->plain_text_view());
+  CHECK(!unreferenced->create_view<TokensView>({})->plain_text_view());
   CHECK(fmt::to_string(view->selectors()) == "type=tokens");
   CHECK(&tokens->create_view(view->selectors(), &doc)->layer() == tokens);
 

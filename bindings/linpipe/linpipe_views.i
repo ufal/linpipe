@@ -91,10 +91,25 @@ class PlainTextView : public View {
   virtual LINPIPE_STRING_VIEW text() const = 0;
 };
 
+%typemap(pytyping) const PlainTextView* plain_text_view "PlainTextView | None";
 /**
- A view providing tokens.*/
+ A view providing tokens.
+
+ Additionally to its canonical selectors, the view matches any number of `ref`
+ selectors, whose values are selectors its plain text view must match (see
+ [linpipe.View.matches][]); for example, `ref=layer_name=text` matches tokens of
+ the plain text of the layer named `text`, and a literal colon in the value is
+ written as `::`, e.g., `ref=layer_name=text::plain_text`.*/
 class TokensView : public View {
  public:
+  /**
+   Return the plain text view the tokens come from.
+
+   Returns:
+     the plain text view the tokens come from, which is valid as long as the layer
+     of the view, or `None`.*/
+  virtual const PlainTextView* plain_text_view() const = 0;
+
   /**
    Return the number of tokens.
 
