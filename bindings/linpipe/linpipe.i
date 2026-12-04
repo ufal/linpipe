@@ -121,7 +121,6 @@ LINPIPE_FACTORY(View, PlainTextView, TokensView);
 %typemap(pytyping) View*, View&, const View*, const View& "View";
 LINPIPE_FACTORY(Layer, PlainTextLayer, TokensLayer);
 %typemap(pytyping) Layer*, Layer&, const Layer*, const Layer& "Layer";
-%typemap(pytyping) const Layer* View::layer "Layer | None";
 
 %include "linpipe_range.i"
 %typemap(pytyping) Range* token_range "Range | None";

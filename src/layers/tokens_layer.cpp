@@ -20,14 +20,14 @@ namespace {
 
 class TokensLayerView : public TokensView {
  public:
-  explicit TokensLayerView(const TokensLayer& layer) : TokensView(&layer) {}
+  explicit TokensLayerView(const TokensLayer& layer) : TokensView(layer) {}
 
   size_t num_tokens() const override { return tokens_layer().num_tokens(); }
   std::string_view token(ptrdiff_t index) const override { return tokens_layer().token(index); }
   std::optional<Range> token_range(ptrdiff_t index) const override { return tokens_layer().token_range(index); }
 
  private:
-  const TokensLayer& tokens_layer() const { return *static_cast<const TokensLayer*>(layer()); }
+  const TokensLayer& tokens_layer() const { return static_cast<const TokensLayer&>(layer()); }
 };
 
 } // namespace

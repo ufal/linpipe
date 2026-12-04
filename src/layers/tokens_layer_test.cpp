@@ -148,7 +148,7 @@ TEST_CASE("TokensLayer Layer::create_view") {
   const auto* unreferenced = &doc.add_layer(std::move(unreferenced_layer));
 
   auto view = tokens->create_view<TokensView>({});
-  CHECK(view->layer() == tokens);
+  CHECK(&view->layer() == tokens);
   CHECK(view->num_tokens() == 3);
   CHECK(view->token(0) == "hello");
   CHECK(view->token(-1) == "!");
@@ -166,8 +166,8 @@ TEST_CASE("TokensLayer Layer::create_view") {
   CHECK_FALSE(unreferenced->create_view(parse_selectors("tokens:ref=text"), nullptr, false));
 
   // The document falls back to earlier layers when a view cannot be created.
-  CHECK(doc.create_view(parse_selectors("tokens"))->layer() == unreferenced);
-  CHECK(doc.create_view(parse_selectors("tokens:ref=text"))->layer() == tokens);
+  CHECK(&doc.create_view(parse_selectors("tokens"))->layer() == unreferenced);
+  CHECK(&doc.create_view(parse_selectors("tokens:ref=text"))->layer() == tokens);
 }
 
 } // namespace linpipe
