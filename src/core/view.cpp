@@ -1,0 +1,26 @@
+// This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+//
+// Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+// of Mathematics and Physics, Charles University in Prague, Czech Republic.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+#include <algorithm>
+
+#include "core/view.h"
+
+namespace linpipe {
+
+bool View::matches(std::span<const Selector> selectors) const {
+  auto [layer_selectors, view_selectors] = split_layer_selectors(selectors);
+  auto matches_canonical = [this](const Selector& selector) {
+    return std::ranges::any_of(selectors_, [&selector](const Selector& canonical) {
+      return (selector.key == canonical.key || (selector.key.empty() && canonical.key == "type")) && selector.matches(canonical.value);
+    });
+  };
+  return layer_->matches(layer_selectors) && std::ranges::all_of(view_selectors, matches_canonical);
+}
+
+} // namespace linpipe

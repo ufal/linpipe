@@ -83,6 +83,12 @@ TEST_CASE("PlainTextLayer Layer::create_view") {
     CHECK(fmt::to_string(view->selectors()) == "type=plain_text");
   }
 
+  auto matched = layer.create_view({});
+  for (const auto* selectors : {"", "plain_text", "type=plain_text:layer_name=text", "layer_type=plain_text:layer_name=TEXT"})
+    CHECK(matched->matches(parse_selectors(selectors)));
+  for (const auto* selectors : {"tokens", "name=text", "layer_name=other", "layer_type=tokens"})
+    CHECK_FALSE(matched->matches(parse_selectors(selectors)));
+
   CHECK_THROWS_AS(layer.create_view(std::vector<Selector>{{"", "other"}}), LinPipeError);
   CHECK_THROWS_AS(layer.create_view(std::vector<Selector>{{"type", "plain_text"}, {"name", "text"}}), LinPipeError);
 
