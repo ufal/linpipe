@@ -81,6 +81,21 @@ class View {
        LinPipeError: if the selectors are invalid.*/
     bool matches(LINPIPE_STRING_VIEW selectors) const { return $self->matches(parse_selectors(selectors)); }
   }
+
+  %newobject to_layer;
+  %extend {
+    /**
+     Create a new layer providing an equivalent view.
+
+     The new layer has the name, model, license, and timestamp of [linpipe.View.layer][].
+     It is a shallow copy: the views it refers to (e.g., [linpipe.TokensView.plain_text_view][])
+     are re-created from the same layers, which are not copied, so their document must
+     outlive the new layer.
+
+     Returns:
+       a new standalone layer, whose views are equivalent to this view.*/
+    Layer* to_layer() const { return $self->to_layer().release(); }
+  }
 };
 
 /**

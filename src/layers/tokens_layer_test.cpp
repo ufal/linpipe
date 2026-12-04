@@ -201,4 +201,19 @@ TEST_CASE("TokensLayer Layer::create_view") {
   CHECK(&doc.create_view(parse_selectors("tokens:ref=layer_name=text"))->layer() == tokens);
 }
 
+TEST_CASE("TokensLayer View::to_layer") {
+  Document doc;
+  const auto* text = add_plain_text(doc, "text", "hello world");
+  const auto* tokens = add_tokens(doc, "words", text);
+
+  auto copy = tokens->create_view({})->to_layer();
+  CHECK(dynamic_cast<TokensLayer*>(copy.get()));
+  CHECK(copy->references() == std::vector<const Layer*>{text});
+  CHECK(copy->to_json() == tokens->to_json());
+
+  TokensLayer unreferenced("other_words");
+  unreferenced.add_token("hi");
+  CHECK(unreferenced.create_view({})->to_layer()->to_json() == unreferenced.to_json());
+}
+
 } // namespace linpipe

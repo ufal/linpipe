@@ -35,12 +35,21 @@ class View {
   // (with the prefix removed), every other one must be matched by matches_selector.
   bool matches(std::span<const Selector> selectors) const;
 
+  // A new layer providing an equivalent view, with the name, model, license, and timestamp of layer(); it is
+  // a shallow copy, so the views it refers to are re-created from the same layers, which must outlive it.
+  virtual std::unique_ptr<Layer> to_layer() const = 0;
+
  protected:
   View(const Layer& layer, std::vector<Selector> selectors) : layer_(&layer), selectors_(std::move(selectors)) {}
 
   // By default, the selector must match a canonical selector with the same key ("type" if empty); views can
   // override it to match additional selectors, but every view must still match its canonical selectors.
   virtual bool matches_selector(const Selector& selector) const;
+
+  // Helpers for to_layer: re-create an equivalent view of the same layer, and copy the metadata of layer() to a layer.
+  template<std::derived_from<View> T>
+  static std::unique_ptr<T> recreate(const T& view) { return view.layer().template create_view<T>(view.selectors()); }
+  std::unique_ptr<Layer> with_layer_metadata(std::unique_ptr<Layer> target) const;
 
  private:
   const Layer* layer_;

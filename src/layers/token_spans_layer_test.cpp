@@ -153,4 +153,15 @@ TEST_CASE("TokenSpansLayer Layer::create_view") {
   CHECK(&doc.create_view(parse_selectors("token_spans:ref=layer_name=words"))->layer() == spans);
 }
 
+TEST_CASE("TokenSpansLayer View::to_layer") {
+  Document doc;
+  const auto* words = add_tokens(doc, "words", {"John", "Smith", "sleeps", "."});
+  const auto* spans = add_token_spans(doc, "entities", words);
+
+  auto copy = spans->create_view({})->to_layer();
+  CHECK(dynamic_cast<TokenSpansLayer*>(copy.get()));
+  CHECK(copy->references() == std::vector<const Layer*>{words});
+  CHECK(copy->to_json() == spans->to_json());
+}
+
 } // namespace linpipe

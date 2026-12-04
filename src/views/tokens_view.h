@@ -29,6 +29,8 @@ class TokensView : public TypedView<TokensView> {
   virtual std::string_view token(ptrdiff_t index) const = 0;
   virtual std::optional<Range> token_range(ptrdiff_t index) const = 0;
 
+  std::unique_ptr<Layer> to_layer() const override;
+
  protected:
   TokensView(const Layer& layer, std::vector<Selector> selectors) : TypedView(layer, std::move(selectors)) {}
 
