@@ -1,0 +1,3 @@
+# LabeledTokenSpansView
+
+::: linpipe.LabeledTokenSpansView

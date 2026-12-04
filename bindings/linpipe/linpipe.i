@@ -117,9 +117,9 @@ static std::string linpipe_error_message() {
 LINPIPE_VECTOR(Strings, std::string, str, "A vector of strings.");
 
 // Views and layers refer to each other, so their factories precede both.
-LINPIPE_FACTORY(View, PlainTextView, TokensView, LabeledTokensView, TokenSpansView);
+LINPIPE_FACTORY(View, LabeledTokensView, LabeledTokenSpansView, PlainTextView, TokensView, TokenSpansView);
 %typemap(pytyping) View*, View&, const View*, const View& "View";
-LINPIPE_FACTORY(Layer, PlainTextLayer, TokensLayer, LabeledTokensLayer, TokenSpansLayer);
+LINPIPE_FACTORY(Layer, LabeledTokensLayer, LabeledTokenSpansLayer, PlainTextLayer, TokensLayer, TokenSpansLayer);
 %typemap(pytyping) Layer*, Layer&, const Layer*, const Layer& "Layer";
 
 %include "linpipe_range.i"

@@ -75,6 +75,7 @@ nav = [
       { "Layers" = [
         "api/layers/layer.md",
         "api/layers/labeled_tokens_layer.md",
+        "api/layers/labeled_token_spans_layer.md",
         "api/layers/plain_text_layer.md",
         "api/layers/tokens_layer.md",
         "api/layers/token_spans_layer.md",
@@ -82,6 +83,7 @@ nav = [
       { "Views" = [
         "api/views/view.md",
         "api/views/labeled_tokens_view.md",
+        "api/views/labeled_token_spans_view.md",
         "api/views/plain_text_view.md",
         "api/views/tokens_view.md",
         "api/views/token_spans_view.md",
