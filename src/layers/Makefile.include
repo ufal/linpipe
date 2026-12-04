@@ -9,8 +9,10 @@
 
 LINPIPE_OBJECTS += layers/labeled_tokens_layer
 LINPIPE_OBJECTS += layers/plain_text_layer
+LINPIPE_OBJECTS += layers/token_spans_layer
 LINPIPE_OBJECTS += layers/tokens_layer
 
 LINPIPE_TESTS += layers/labeled_tokens_layer_test
 LINPIPE_TESTS += layers/plain_text_layer_test
+LINPIPE_TESTS += layers/token_spans_layer_test
 LINPIPE_TESTS += layers/tokens_layer_test
