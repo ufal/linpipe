@@ -50,6 +50,12 @@ TEST_CASE("parse_selectors") {
   CHECK_THROWS_AS(parse_selectors("=fr"), LinPipeError);
 }
 
+TEST_CASE("split_layer_selectors") {
+  auto [layer, view] = split_layer_selectors(parse_selectors("tokens:layer_name=words:ref=layer_name=text:layer_type=tokens"));
+  CHECK(fmt::to_string(layer) == "name=words:type=tokens");
+  CHECK(fmt::to_string(view) == "tokens:ref=layer_name=text");
+}
+
 TEST_CASE("Selector formatting") {
   CHECK(fmt::format("{}", Selector{"", "plain_text"}) == "plain_text");
   CHECK(fmt::format("{}", Selector{"name", "a:b"}) == "name=a::b");

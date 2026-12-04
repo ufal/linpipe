@@ -22,6 +22,14 @@ struct Selector {
 
 std::vector<Selector> parse_selectors(std::string_view input, std::source_location location = std::source_location::current());
 
+// Split the selectors into the layer selectors (those with a key starting with "layer_", with the prefix removed)
+// and the view selectors (the others).
+struct LayerAndViewSelectors {
+  std::vector<Selector> layer;
+  std::vector<Selector> view;
+};
+LayerAndViewSelectors split_layer_selectors(std::span<const Selector> selectors);
+
 // Formatters for {fmt}, producing the syntax of parse_selectors
 template<>
 struct fmt::formatter<Selector> : fmt::formatter<std::string_view> {
