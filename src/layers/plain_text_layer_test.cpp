@@ -80,6 +80,7 @@ TEST_CASE("PlainTextLayer Layer::create_view") {
     CHECK(view->type() == "plain_text");
     CHECK(dynamic_cast<PlainTextView&>(*view).text() == "hello world");
     CHECK(&view->layer() == &layer);
+    CHECK(fmt::to_string(view->selectors()) == "type=plain_text");
   }
 
   CHECK_THROWS_AS(layer.create_view(std::vector<Selector>{{"", "other"}}), LinPipeError);

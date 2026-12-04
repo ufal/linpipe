@@ -34,6 +34,16 @@ class View {
    Returns:
      a reference to the layer the view provides access to, which must not be modified.*/
   const Layer& layer() const;
+
+  %extend {
+    /**
+     Return the canonical selectors of the view.
+
+     Returns:
+       the selectors re-creating an equivalent view of [linpipe.View.layer][]
+       by [linpipe.Layer.create_view][], in the syntax accepted by it.*/
+    std::string selectors() const { return fmt::to_string($self->selectors()); }
+  }
 };
 
 /**

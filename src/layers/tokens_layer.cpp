@@ -20,7 +20,7 @@ namespace {
 
 class TokensLayerView : public TokensView {
  public:
-  explicit TokensLayerView(const TokensLayer& layer) : TokensView(layer) {}
+  TokensLayerView(const TokensLayer& layer, std::vector<Selector> selectors) : TokensView(layer, std::move(selectors)) {}
 
   size_t num_tokens() const override { return tokens_layer().num_tokens(); }
   std::string_view token(ptrdiff_t index) const override { return tokens_layer().token(index); }
@@ -156,14 +156,16 @@ void TokensLayer::append_stored_token(std::string_view token) {
 
 std::span<const ViewProvider> TokensLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
-    // Every "ref" selector must match the name of the referenced plain text layer.
+    // Every "ref" selector must match the name of the referenced plain text layer, which is a canonical selector.
     {{{"type", std::string(TokensView::TYPE)}, {"ref", "*"}},
      [](const Layer& layer, std::span<const Selector> selectors, const Document* /*document*/) -> std::unique_ptr<View> {
        const auto& tokens_layer = static_cast<const TokensLayer&>(layer);
        for (const auto& selector : selectors)
          if (selector.key == "ref" && !(tokens_layer.plain_text() && selector.matches(tokens_layer.plain_text()->name)))
            return nullptr;
-       return std::make_unique<TokensLayerView>(tokens_layer);
+       std::vector<Selector> canonical{{"type", std::string(TokensView::TYPE)}};
+       if (tokens_layer.plain_text()) canonical.push_back({"ref", tokens_layer.plain_text()->name});
+       return std::make_unique<TokensLayerView>(tokens_layer, std::move(canonical));
      }},
   };
   return providers;
