@@ -12,6 +12,7 @@
 #include "layers/tokens_layer.h"
 #include "lib/doctest/doctest.h"
 #include "lib/json/json.h"
+#include "views/plain_text_view.h"
 #include "views/tokens_view.h"
 
 namespace linpipe {
@@ -26,7 +27,7 @@ const PlainTextLayer* add_plain_text(Document& doc, std::string_view name, std::
 
 // The tokens "hello" (given by the plain text), "World" (stored with a range), and "!" (stored without a range).
 const TokensLayer* add_tokens(Document& doc, std::string_view name, const PlainTextLayer* plain_text) {
-  auto layer = std::make_unique<TokensLayer>(name, plain_text);
+  auto layer = std::make_unique<TokensLayer>(name, plain_text->create_view<PlainTextView>({}));
   layer->add_token("hello", Range{0, 5});
   layer->add_token("World", Range{6, 11});
   layer->add_token("!");
@@ -39,7 +40,7 @@ TEST_CASE("TokensLayer") {
   TokensLayer tokens;
   CHECK(tokens.type() == "tokens");
   CHECK(tokens.name == "tokens");
-  CHECK(!tokens.plain_text());
+  CHECK(!tokens.plain_text_view());
   CHECK(tokens.references().empty());
   CHECK(tokens.num_tokens() == 0);
 
@@ -48,7 +49,12 @@ TEST_CASE("TokensLayer") {
   CHECK(dynamic_cast<TokensLayer*>(layer.get()));
 
   PlainTextLayer text;
-  CHECK(TokensLayer("words", &text).references() == std::vector<const Layer*>{&text});
+  auto view = text.create_view<PlainTextView>({});
+  const auto* view_ptr = view.get();
+  TokensLayer referencing("words", std::move(view));
+  CHECK(referencing.plain_text_view() == view_ptr);
+  CHECK(&referencing.plain_text_view()->layer() == &text);
+  CHECK(referencing.references() == std::vector<const Layer*>{&text});
 }
 
 TEST_CASE("TokensLayer tokens") {
@@ -68,14 +74,14 @@ TEST_CASE("TokensLayer tokens") {
   CHECK_THROWS_WITH_AS(tokens->token_range(-4), doctest::Contains("out of range"), LinPipeError);
 
   // A token differing from the plain text is stored, even if empty.
-  TokensLayer empty("empty", text);
+  TokensLayer empty("empty", text->create_view<PlainTextView>({}));
   empty.add_token("", Range{0, 5});
   empty.add_token("hello", Range::NONE);
   CHECK(empty.token(0).empty());
   CHECK(!empty.token_range(1));
   CHECK(empty.to_json()["tokens"] == Json::array({"", "hello"}));
 
-  TokensLayer invalid("invalid", text);
+  TokensLayer invalid("invalid", text->create_view<PlainTextView>({}));
   CHECK_THROWS_WITH_AS(invalid.add_token("x", Range{3, 2}), doctest::Contains("is invalid"), LinPipeError);
   CHECK_THROWS_WITH_AS(invalid.add_token("x", Range{0, 12}), doctest::Contains("exceeds the plain text"), LinPipeError);
   CHECK(invalid.num_tokens() == 0);
@@ -95,23 +101,29 @@ TEST_CASE("TokensLayer JSON") {
   const auto* tokens = add_tokens(doc, "words", text);
 
   Json json = tokens->to_json();
-  CHECK(json == Json::parse(R"({"type": "tokens", "name": "words", "references": {"plain_text": "text"},
+  CHECK(json == Json::parse(R"({"type": "tokens", "name": "words", "references": {"plain_text_view": "layer_name=text:type=plain_text"},
                                 "tokens": [null, "World", "!"], "ranges": [[0, 5], [6, 11]]})"));
 
   Json copy = json;
   auto loaded = Layer::create_from_json(copy, &doc);
   const auto& loaded_tokens = dynamic_cast<const TokensLayer&>(*loaded);
-  CHECK(loaded_tokens.plain_text() == text);
+  CHECK(&loaded_tokens.plain_text_view()->layer() == text);
   CHECK(loaded_tokens.to_json() == json);
 
   copy = json;
   CHECK_THROWS_WITH_AS(Layer::create_from_json(copy), doctest::Contains("without a document"), LinPipeError);
   copy = json;
-  copy["references"]["plain_text"] = "unknown";
+  copy["references"]["plain_text_view"] = "text";
+  CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("does not start with a 'layer_name'"), LinPipeError);
+  copy = json;
+  copy["references"]["plain_text_view"] = "layer_name=unknown:type=plain_text";
   CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("No layer named 'unknown'"), LinPipeError);
   copy = json;
-  copy["references"]["plain_text"] = "words";
-  CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("is not a 'plain_text' layer"), LinPipeError);
+  copy["references"]["plain_text_view"] = "layer_name=words:type=plain_text";
+  CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("No view of layer 'words"), LinPipeError);
+  copy = json;
+  copy["references"]["plain_text_view"] = "layer_name=words";
+  CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("is not a 'plain_text' view"), LinPipeError);
   copy = json;
   copy["ranges"][0] = nullptr;
   CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("neither stored nor given"), LinPipeError);
@@ -120,7 +132,7 @@ TEST_CASE("TokensLayer JSON") {
   CHECK_THROWS_WITH_AS(Layer::create_from_json(copy, &doc), doctest::Contains("exceeds the plain text"), LinPipeError);
 
   // When all tokens are given by the plain text, only ranges are stored.
-  TokensLayer ranges_only("ranges_only", text);
+  TokensLayer ranges_only("ranges_only", text->create_view<PlainTextView>({}));
   ranges_only.add_token("hello", Range{0, 5});
   ranges_only.add_token("world", Range{6, 11});
   json = ranges_only.to_json();
@@ -154,23 +166,30 @@ TEST_CASE("TokensLayer Layer::create_view") {
   CHECK(view->token(-1) == "!");
   CHECK(view->token_range(1) == Range{6, 11});
   CHECK(!view->token_range(2));
-  CHECK(fmt::to_string(view->selectors()) == "type=tokens:ref=text");
+  CHECK(fmt::to_string(view->selectors()) == "type=tokens");
   CHECK(&tokens->create_view(view->selectors(), &doc)->layer() == tokens);
 
-  // All "ref" selectors must match the name of the referenced layer.
-  for (const auto* selectors : {"tokens:ref=text", "ref=text:ref=text"})
+  // The referenced plain text view must match the selectors of all "ref" selectors.
+  for (const auto* selectors : {"tokens:ref=layer_name=text", "ref=layer_name=text::plain_text", "ref=plain_text:ref=layer_type=plain_text"})
     CHECK(tokens->create_view(parse_selectors(selectors), nullptr, false));
-  for (const auto* selectors : {"ref=plain_text", "ref=words", "ref=text:ref=other"})
+  for (const auto* selectors : {"ref=text", "ref=layer_name=words", "ref=layer_name=text::tokens", "ref=layer_name=text:ref=layer_name=other"})
     CHECK_FALSE(tokens->create_view(parse_selectors(selectors), nullptr, false));
-  CHECK_THROWS_AS(tokens->create_view(parse_selectors("ref=other")), LinPipeError);
+  CHECK_THROWS_AS(tokens->create_view(parse_selectors("ref=layer_name=other")), LinPipeError);
 
   CHECK(unreferenced->create_view(parse_selectors("tokens"), nullptr, false));
-  CHECK_FALSE(unreferenced->create_view(parse_selectors("tokens:ref=text"), nullptr, false));
+  CHECK_FALSE(unreferenced->create_view(parse_selectors("tokens:ref=layer_name=text"), nullptr, false));
+
+  // The views match the "ref" selectors they can be created with.
+  CHECK(view->matches(parse_selectors("tokens:ref=layer_name=text:layer_name=words")));
+  CHECK_FALSE(view->matches(parse_selectors("tokens:ref=layer_name=other")));
+  CHECK_FALSE(view->matches(parse_selectors("plain_text:ref=layer_name=text")));
+  CHECK(unreferenced->create_view({})->matches(parse_selectors("tokens")));
+  CHECK_FALSE(unreferenced->create_view({})->matches(parse_selectors("tokens:ref=layer_name=text")));
 
   // The document falls back to earlier layers when a view cannot be created.
   CHECK(&doc.create_view(parse_selectors("tokens"))->layer() == unreferenced);
   CHECK(fmt::to_string(doc.create_view(parse_selectors("layer_name=other_words:tokens"))->selectors()) == "type=tokens");
-  CHECK(&doc.create_view(parse_selectors("tokens:ref=text"))->layer() == tokens);
+  CHECK(&doc.create_view(parse_selectors("tokens:ref=layer_name=text"))->layer() == tokens);
 }
 
 } // namespace linpipe
