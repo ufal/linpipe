@@ -11,8 +11,10 @@ LINPIPE_OBJECTS += core/document
 LINPIPE_OBJECTS += core/layer
 LINPIPE_OBJECTS += core/layer_factory
 LINPIPE_OBJECTS += core/selector
+LINPIPE_OBJECTS += core/span_encoding
 LINPIPE_OBJECTS += core/view
 
 LINPIPE_TESTS += core/document_test
 LINPIPE_TESTS += core/layer_test
 LINPIPE_TESTS += core/selector_test
+LINPIPE_TESTS += core/span_encoding_test
