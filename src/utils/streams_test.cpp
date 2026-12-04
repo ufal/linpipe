@@ -58,18 +58,18 @@ Batches read_batches(std::string_view data, StreamLimit limit) {
 } // namespace
 
 TEST_CASE("Compression names") {
-  CHECK(compression_from_name("auto") == Compression::AUTO);
-  CHECK(compression_from_name("") == Compression::NONE);
-  CHECK(compression_from_name("None") == Compression::NONE);
-  CHECK(compression_from_name("XZ") == Compression::XZ);
-  CHECK_THROWS_AS(compression_from_name("AUTO", false), LinPipeError);
-  CHECK_THROWS_AS(compression_from_name("gzip"), LinPipeError);
-  CHECK(compression_name(Compression::XZ) == "xz");
+  CHECK(Compression::from_name("auto") == Compression::AUTO);
+  CHECK(Compression::from_name("") == Compression::NONE);
+  CHECK(Compression::from_name("None") == Compression::NONE);
+  CHECK(Compression::from_name("XZ") == Compression::XZ);
+  CHECK_THROWS_AS(Compression::from_name("AUTO", false), LinPipeError);
+  CHECK_THROWS_AS(Compression::from_name("gzip"), LinPipeError);
+  CHECK(Compression(Compression::XZ).name() == "xz");
 
-  CHECK(compression_from_path("data.xz") == Compression::XZ);
-  CHECK(compression_from_path("data.XZ") == Compression::XZ);
-  CHECK(compression_from_path("data.txt") == Compression::NONE);
-  CHECK(compression_from_path("xz") == Compression::NONE);
+  CHECK(Compression::from_path("data.xz") == Compression::XZ);
+  CHECK(Compression::from_path("data.XZ") == Compression::XZ);
+  CHECK(Compression::from_path("data.txt") == Compression::NONE);
+  CHECK(Compression::from_path("xz") == Compression::NONE);
 }
 
 TEST_CASE("OutputStream without compression") {
@@ -159,7 +159,7 @@ TEST_CASE("Streams with files") {
       os.close();
 
       std::string decompressed;
-      if (compression_from_path(path) == Compression::XZ)
+      if (Compression::from_path(path) == Compression::XZ)
         CHECK(xz_decompress(read_file(path), decompressed) > 0);
       else
         decompressed = read_file(path);

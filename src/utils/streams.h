@@ -16,20 +16,31 @@
 namespace linpipe {
 
 // Compression
-enum class Compression {
-  AUTO,  // from the path suffix (".xz" -> XZ, otherwise NONE); NONE for streams
-  NONE,
-  XZ,
+class Compression {
+ public:
+  // An unscoped enum, so that the values are available as Compression::AUTO etc.
+  enum Value {  // NOLINT(cppcoreguidelines-use-enum-class)
+    AUTO,  // from the path suffix (".xz" -> XZ, otherwise NONE); NONE for streams
+    NONE,
+    XZ,
+  };
+
+  constexpr Compression(Value value) : value_(value) {}
+  constexpr operator Value() const { return value_; }
+
+  static Compression from_name(std::string_view name, bool allow_auto = true,
+                               std::source_location location = std::source_location::current());
+  static Compression from_path(const std::filesystem::path& path);
+  std::string_view name(std::source_location location = std::source_location::current()) const;
+
+ private:
+  Value value_;
 };
 
 enum class CompressionMode {
   COMPRESS,
   DECOMPRESS,
 };
-
-Compression compression_from_name(std::string_view name, bool allow_auto = true, std::source_location location = std::source_location::current());
-Compression compression_from_path(const std::filesystem::path& path);
-std::string_view compression_name(Compression compression, std::source_location location = std::source_location::current());
 
 // Input and output streams with optional (de)compression, either wrapping
 // a non-owned stream, or owning a file opened from a path.
