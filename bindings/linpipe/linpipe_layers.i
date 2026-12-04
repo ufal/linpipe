@@ -133,6 +133,10 @@ class Layer {
     /**
      Check whether the layer matches the given selectors.
 
+     All layers support the `type` (also used when the key is missing), `name`,
+     and `model` selectors; specific layers may support additional ones, e.g.,
+     the `ref` selectors of [linpipe.TokensLayer][].
+
      Args:
        selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;
          a literal colon is written as `::`.
@@ -190,7 +194,8 @@ class PlainTextLayer : public Layer {
 
  The tokens layer provides a `tokens` view, which accepts the `ref` selectors
  described in [linpipe.TokensView][]; for example, `tokens:ref=layer_name=text`
- selects tokens of the plain text of the layer named `text`.*/
+ selects tokens of the plain text of the layer named `text`. The layer itself
+ also matches these `ref` selectors (see [linpipe.Layer.matches][]).*/
 class TokensLayer : public Layer {
  public:
   LINPIPE_PYI_SIGNATURE(TokensLayer.__init__(name: "str"="", plain_text_view: "PlainTextView | None"=None))
