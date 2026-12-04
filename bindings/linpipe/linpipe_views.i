@@ -43,6 +43,25 @@ class View {
        the selectors re-creating an equivalent view of [linpipe.View.layer][]
        by [linpipe.Layer.create_view][], in the syntax accepted by it.*/
     std::string selectors() const { return fmt::to_string($self->selectors()); }
+
+    /**
+     Check whether the view matches the given selectors.
+
+     The selectors whose key starts with `layer_` must match the layer of the view
+     (with the prefix removed, e.g., `layer_name=text`), every other selector must
+     match one of the [linpipe.View.selectors][] with the same key, where a missing
+     key means `type`.
+
+     Args:
+       selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;
+         a literal colon is written as `::`.
+
+     Returns:
+       whether the view matches all the selectors.
+
+     Raises:
+       LinPipeError: if the selectors are invalid.*/
+    bool matches(LINPIPE_STRING_VIEW selectors) const { return $self->matches(parse_selectors(selectors)); }
   }
 };
 
