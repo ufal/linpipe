@@ -9,5 +9,6 @@
 
 LINPIPE_OBJECTS += views/labeled_token_spans_view
 LINPIPE_OBJECTS += views/labeled_tokens_view
+LINPIPE_OBJECTS += views/plain_text_view
 LINPIPE_OBJECTS += views/token_spans_view
 LINPIPE_OBJECTS += views/tokens_view

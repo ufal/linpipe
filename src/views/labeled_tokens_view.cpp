@@ -7,6 +7,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+#include "layers/labeled_tokens_layer.h"
 #include "views/labeled_tokens_view.h"
 
 namespace linpipe {
@@ -16,6 +17,12 @@ bool LabeledTokensView::matches_selector(const Selector& selector) const {
   if (selector.key == "tagset") return selector.matches(tagset());
   if (selector.key == "span_encoding") return selector.matches(span_encoding().name());
   return View::matches_selector(selector);
+}
+
+std::unique_ptr<Layer> LabeledTokensView::to_layer() const {
+  auto labeled = std::make_unique<LabeledTokensLayer>(layer().name, recreate(tokens_view()), tagset(), span_encoding());
+  for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_tokens()); i++) labeled->add_label(label(i));
+  return with_layer_metadata(std::move(labeled));
 }
 
 } // namespace linpipe

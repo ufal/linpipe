@@ -166,4 +166,19 @@ TEST_CASE("LabeledTokenSpansLayer Layer::create_view") {
   CHECK(&doc.create_view(parse_selectors("labeled_token_spans:tagset=conll"))->layer() == ner);
 }
 
+TEST_CASE("LabeledTokenSpansLayer View::to_layer") {
+  Document doc;
+  const auto* spans = add_token_spans(doc);
+  const auto* ner = add_labeled_token_spans(doc, "ner", spans, "conll", {"PER", "PER", "LOC"});
+
+  auto copy = ner->create_view({})->to_layer();
+  const auto* copied = dynamic_cast<LabeledTokenSpansLayer*>(copy.get());
+  REQUIRE(copied);
+  CHECK(copied->name == "ner");
+  CHECK(&copied->token_spans_view().layer() == spans);
+  CHECK(copied->tagset() == "conll");
+  CHECK(copied->num_spans() == 4);
+  for (ptrdiff_t i = 0; i < 4; i++) CHECK(copied->label(i) == ner->label(i));
+}
+
 } // namespace linpipe

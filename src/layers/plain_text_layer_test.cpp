@@ -134,4 +134,16 @@ TEST_CASE("PlainTextLayer Layer::create_from_json") {
   CHECK_THROWS_AS(create_from_json(Json{{"type", "plain_text"}, {"name", "text"}, {"text", "hello world"}, {"model", 42}}), LinPipeError);
 }
 
+TEST_CASE("PlainTextLayer View::to_layer") {
+  PlainTextLayer layer("text");
+  layer.text = "hello world";
+  layer.model = "LinPipe";
+  layer.license = "CC BY-SA";
+  layer.timestamp = "2026-01-01T12:00:00Z";
+
+  auto copy = layer.create_view({})->to_layer();
+  CHECK(dynamic_cast<PlainTextLayer*>(copy.get()));
+  CHECK(copy->to_json() == layer.to_json());
+}
+
 } // namespace linpipe

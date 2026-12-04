@@ -188,4 +188,20 @@ TEST_CASE("LabeledTokensLayer Layer::create_view") {
   CHECK(&doc.create_view(parse_selectors("labeled_tokens:span_encoding=BIO"))->layer() == labeled);
 }
 
+TEST_CASE("LabeledTokensLayer View::to_layer") {
+  Document doc;
+  const auto* words = add_tokens(doc, "words", {"John", "Smith", "sleeps", "."});
+  const auto* labeled = add_labeled_tokens(doc, "ner", words);
+
+  auto copy = labeled->create_view({})->to_layer();
+  const auto* copied = dynamic_cast<LabeledTokensLayer*>(copy.get());
+  REQUIRE(copied);
+  CHECK(copied->name == "ner");
+  CHECK(&copied->tokens_view().layer() == words);
+  CHECK(copied->tagset() == "conll");
+  CHECK(copied->span_encoding() == SpanEncoding::BIO);
+  CHECK(copied->num_tokens() == 4);
+  for (ptrdiff_t i = 0; i < 4; i++) CHECK(copied->label(i) == labeled->label(i));
+}
+
 } // namespace linpipe
