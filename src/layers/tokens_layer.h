@@ -12,20 +12,19 @@
 #include "common.h"
 #include "core/layer.h"
 #include "core/range.h"
+#include "views/plain_text_view.h"
 
 namespace linpipe {
-
-class PlainTextLayer;
 
 class TokensLayer : public TypedLayer<TokensLayer> {
  public:
   static constexpr std::string_view TYPE = "tokens";
 
-  explicit TokensLayer(std::string_view name = {}, const PlainTextLayer* plain_text = nullptr)
-      : TypedLayer(name.empty() ? TYPE : name), plain_text_(plain_text) {}
+  explicit TokensLayer(std::string_view name = {}, std::unique_ptr<PlainTextView> plain_text_view = nullptr)
+      : TypedLayer(name.empty() ? TYPE : name), plain_text_view_(std::move(plain_text_view)) {}
 
   // The plain text the tokens come from, if any; it can be set only in the constructor.
-  const PlainTextLayer* plain_text() const { return plain_text_; }
+  const PlainTextView* plain_text_view() const { return plain_text_view_.get(); }
   std::vector<const Layer*> references() const override;
 
   // Negative indices count from the end; an index out of range throws.
@@ -54,7 +53,7 @@ class TokensLayer : public TypedLayer<TokensLayer> {
   std::string_view plain_text_part(const Range& range) const;
   void append_stored_token(std::string_view token);
 
-  const PlainTextLayer* plain_text_;
+  std::unique_ptr<PlainTextView> plain_text_view_;
   // The stored tokens are concatenated in tokens_, and token_ends_ contains the end of every token in tokens_;
   // the tokens given by their range in the plain text are not stored and have the OMITTED bit set in token_ends_.
   // The token_ranges_ contains the ranges of the tokens, with Range::NONE for tokens without a range.

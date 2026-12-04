@@ -9,7 +9,6 @@
 
 #include <algorithm>
 
-#include "layers/plain_text_layer.h"
 #include "layers/tokens_layer.h"
 #include "utils/json_utils.h"
 #include "views/tokens_view.h"
@@ -22,6 +21,8 @@ class TokensLayerView : public TokensView {
  public:
   TokensLayerView(const TokensLayer& layer, std::vector<Selector> selectors) : TokensView(layer, std::move(selectors)) {}
 
+  const PlainTextView* plain_text_view() const override { return tokens_layer().plain_text_view(); }
+
   size_t num_tokens() const override { return tokens_layer().num_tokens(); }
   std::string_view token(ptrdiff_t index) const override { return tokens_layer().token(index); }
   std::optional<Range> token_range(ptrdiff_t index) const override { return tokens_layer().token_range(index); }
@@ -33,7 +34,7 @@ class TokensLayerView : public TokensView {
 } // namespace
 
 std::vector<const Layer*> TokensLayer::references() const {
-  if (plain_text_) return {plain_text_};
+  if (plain_text_view_) return plain_text_view_->references();
   return {};
 }
 
@@ -61,7 +62,7 @@ void TokensLayer::add_token(std::string_view token, std::optional<Range> range) 
   if (range) check_range(*range);
 
   size_t index = num_tokens();
-  if (!range || !plain_text_ || plain_text_part(*range) != token) {
+  if (!range || !plain_text_view_ || plain_text_part(*range) != token) {
     token_ends_.resize(index, tokens_.size() | OMITTED);
     append_stored_token(token);
   }
@@ -79,7 +80,7 @@ void TokensLayer::clear() {
 
 void TokensLayer::from_json(Json& json, const Document* document) {
   Layer::from_json(json, document);
-  plain_text_ = reference_from_json<PlainTextLayer>(json, "plain_text", document);
+  plain_text_view_ = reference_from_json<PlainTextView>(json, "plain_text_view", document);
 
   if (json.contains("tokens"))
     for (const auto& token : json_extract<std::vector<std::optional<std::string>>>(json, "tokens")) {
@@ -99,14 +100,14 @@ void TokensLayer::from_json(Json& json, const Document* document) {
   for (size_t i = 0; i < num_tokens(); i++) {
     bool stored = i < token_ends_.size() && (token_ends_[i] & OMITTED) == 0;
     bool has_range = i < token_ranges_.size() && token_ranges_[i] != Range::NONE;
-    if (!stored && (!plain_text_ || !has_range))
+    if (!stored && (!plain_text_view_ || !has_range))
       throw LinPipeError("The token {} of layer '{}:name={}' is neither stored nor given by a range in a plain text", i, type(), name);
   }
 }
 
 Json TokensLayer::to_json() const {
   Json json = Layer::to_json();
-  reference_to_json(json, "plain_text", plain_text_);
+  reference_to_json(json, "plain_text_view", plain_text_view_.get());
   if (!token_ends_.empty()) {
     Json& tokens = json["tokens"] = Json::array();
     size_t start = 0;
@@ -140,13 +141,13 @@ size_t TokensLayer::token_index(ptrdiff_t index) const {
 void TokensLayer::check_range(const Range& range) const {
   if (range.start > range.end)
     throw LinPipeError("The token range [{}, {}) of layer '{}:name={}' is invalid", range.start, range.end, type(), name);
-  if (plain_text_ && range.end > plain_text_->text.size())
+  if (plain_text_view_ && range.end > plain_text_view_->text().size())
     throw LinPipeError("The token range [{}, {}) of layer '{}:name={}' exceeds the plain text of size {}", range.start, range.end, type(),
-                       name, plain_text_->text.size());
+                       name, plain_text_view_->text().size());
 }
 
 std::string_view TokensLayer::plain_text_part(const Range& range) const {
-  return std::string_view(plain_text_->text).substr(range.start, range.length());
+  return plain_text_view_->text().substr(range.start, range.length());
 }
 
 void TokensLayer::append_stored_token(std::string_view token) {
@@ -156,16 +157,13 @@ void TokensLayer::append_stored_token(std::string_view token) {
 
 std::span<const ViewProvider> TokensLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
-    // Every "ref" selector must match the name of the referenced plain text layer, which is a canonical selector.
     {{{"type", std::string(TokensView::TYPE)}, {"ref", "*"}},
      [](const Layer& layer, std::span<const Selector> selectors, const Document* /*document*/) -> std::unique_ptr<View> {
-       const auto& tokens_layer = static_cast<const TokensLayer&>(layer);
-       for (const auto& selector : selectors)
-         if (selector.key == "ref" && !(tokens_layer.plain_text() && selector.matches(tokens_layer.plain_text()->name)))
-           return nullptr;
-       std::vector<Selector> canonical{{"type", std::string(TokensView::TYPE)}};
-       if (tokens_layer.plain_text()) canonical.push_back({"ref", tokens_layer.plain_text()->name});
-       return std::make_unique<TokensLayerView>(tokens_layer, std::move(canonical));
+       // The view is provided only if it matches all the selectors, including the "ref" ones (see TokensView::matches).
+       auto view = std::make_unique<TokensLayerView>(static_cast<const TokensLayer&>(layer),
+                                                     std::vector<Selector>{{"type", std::string(TokensView::TYPE)}});
+       if (!view->matches(selectors)) return nullptr;
+       return view;
      }},
   };
   return providers;

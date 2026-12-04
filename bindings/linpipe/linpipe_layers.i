@@ -181,39 +181,43 @@ class PlainTextLayer : public Layer {
   std::string text;
 };
 
-%typemap(pytyping) const PlainTextLayer* plain_text "PlainTextLayer | None";
 /**
- A layer containing tokens, optionally referencing the plain text layer they
+ A layer containing tokens, optionally referencing the plain text view they
  come from.
 
  Every token can have a range of bytes in the plain text; a token equal to the
  plain text in its range is not stored separately.
 
- The tokens layer provides a `tokens` view, which accepts any number of `ref`
- selectors, each of which must be the name of the referenced plain text layer;
- for example, `tokens:ref=text` selects tokens of the plain text layer named
- `text`.*/
+ The tokens layer provides a `tokens` view, which accepts the `ref` selectors
+ described in [linpipe.TokensView][]; for example, `tokens:ref=layer_name=text`
+ selects tokens of the plain text of the layer named `text`.*/
 class TokensLayer : public Layer {
  public:
-  LINPIPE_PYI_SIGNATURE(TokensLayer.__init__(name: "str"="", plain_text: "PlainTextLayer | None"=None))
-  /**
-   Create an empty tokens layer.
+  LINPIPE_PYI_SIGNATURE(TokensLayer.__init__(name: "str"="", plain_text_view: "PlainTextView | None"=None))
+  %extend {
+    /**
+     Create an empty tokens layer.
 
-   Args:
-     name: the name of the layer; the layer type is used when empty.
-     plain_text: the plain text layer the tokens come from, if any; it must be
-       a layer of the same document. It can be set only in the constructor.*/
-  explicit TokensLayer(LINPIPE_STRING_VIEW name = "", const PlainTextLayer* plain_text = nullptr);
+     Args:
+       name: the name of the layer; the layer type is used when empty.
+       plain_text_view: the plain text view the tokens come from, if any; it must be
+         a view of a layer of the same document. The layer keeps its own copy of
+         the view, re-created from [linpipe.View.layer][] and [linpipe.View.selectors][].
+         It can be set only in the constructor.*/
+    TokensLayer(LINPIPE_STRING_VIEW name = "", const PlainTextView* plain_text_view = nullptr) {
+      return new TokensLayer(name, plain_text_view ? plain_text_view->layer().create_view<PlainTextView>(plain_text_view->selectors()) : nullptr);
+    }
+  }
 
   LINPIPE_STRING_VIEW type() const;
   std::string to_html() const;
 
   /**
-   Return the plain text layer the tokens come from.
+   Return the plain text view the tokens come from.
 
    Returns:
-     the plain text layer the tokens come from, or `None`.*/
-  const PlainTextLayer* plain_text() const;
+     the plain text view the tokens come from, which is owned by the layer, or `None`.*/
+  const PlainTextView* plain_text_view() const;
 
   /**
    Return the number of tokens.

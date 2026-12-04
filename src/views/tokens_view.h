@@ -12,12 +12,20 @@
 #include "common.h"
 #include "core/range.h"
 #include "core/view.h"
+#include "views/plain_text_view.h"
 
 namespace linpipe {
 
 class TokensView : public TypedView<TokensView> {
  public:
   static constexpr std::string_view TYPE = "tokens";
+
+  // The plain text the tokens come from, if any.
+  virtual const PlainTextView* plain_text_view() const = 0;
+
+  // Additionally to the canonical selectors, any number of "ref" selectors can be given, the value of each
+  // containing selectors the plain text view must match.
+  bool matches(std::span<const Selector> selectors) const override;
 
   // Negative indices count from the end; an index out of range throws.
   virtual size_t num_tokens() const = 0;
