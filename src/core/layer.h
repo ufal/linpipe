@@ -59,7 +59,8 @@ class Layer {
 
   bool matches(std::span<const Selector> selectors) const;
 
-  // The non-null referenced layers, which must be earlier layers of the same document; ideally each just once.
+  // The non-null layers referenced directly, which must be earlier layers of the same document; ideally each just once.
+  // The references of these layers are not included, because they are protected from deletion by these layers.
   virtual std::vector<const Layer*> references() const { return {}; }
 
   virtual Json to_json() const;
