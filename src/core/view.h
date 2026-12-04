@@ -26,6 +26,8 @@ class View {
 
   // The layer the view was created from.
   const Layer& layer() const { return *layer_; }
+  // The layers the view refers to, i.e., its layer and any other layers it depends on.
+  virtual std::vector<const Layer*> references() const { return {layer_}; }
   // The canonical selectors re-creating an equivalent view by layer().create_view.
   std::span<const Selector> selectors() const { return selectors_; }
 

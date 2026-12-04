@@ -13,6 +13,10 @@
 #include "views/tokens_view.h"
 %}
 
+// Defined before the View and Layer classes, whose references methods return it.
+class Layer;
+LINPIPE_PTR_VECTOR(LayerReferences, Layer, "A vector of references to layers.");
+
 /**
  A base class of all LinPipe views.
 
@@ -34,6 +38,16 @@ class View {
    Returns:
      a reference to the layer the view provides access to, which must not be modified.*/
   const Layer& layer() const;
+
+  /**
+   Return the layers the view refers to.
+
+   The referenced layers are the layer of the view and any other layers the view
+   depends on, which are layers of the same document, so the document must outlive them.
+
+   Returns:
+     the non-null referenced layers.*/
+  virtual std::vector<const Layer*> references() const;
 
   %extend {
     /**
