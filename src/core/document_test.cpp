@@ -42,9 +42,10 @@ TEST_CASE("Document::add_layer") {
   CHECK(doc.layers().front().get() == &text);
 
   // Only layers already in the document can be referenced.
-  CHECK(doc.add_layer(std::make_unique<TokensLayer>("", &text)).plain_text() == &text);
+  CHECK(&doc.add_layer(std::make_unique<TokensLayer>("", text.create_view<PlainTextView>({}))).plain_text_view()->layer() == &text);
   PlainTextLayer standalone;
-  CHECK_THROWS_WITH_AS(doc.add_layer(std::make_unique<TokensLayer>("", &standalone)), doctest::Contains("not in the document"), LinPipeError);
+  CHECK_THROWS_WITH_AS(doc.add_layer(std::make_unique<TokensLayer>("", standalone.create_view<PlainTextView>({}))),
+                       doctest::Contains("not in the document"), LinPipeError);
   CHECK(doc.layers().size() == 6);
 }
 
@@ -80,7 +81,7 @@ TEST_CASE("Document::del_layer") {
   CHECK_THROWS_WITH_AS(doc.del_layer(parse_selectors("other")), doctest::Contains("No layer"), LinPipeError);
   CHECK_THROWS_WITH_AS(doc.del_layer(parse_selectors("plain_text")), doctest::Contains("Multiple layers"), LinPipeError);
 
-  doc.add_layer(std::make_unique<TokensLayer>("", &text));
+  doc.add_layer(std::make_unique<TokensLayer>("", text.create_view<PlainTextView>({})));
   CHECK_THROWS_WITH_AS(doc.del_layer(parse_selectors("name=plain_text")), doctest::Contains("referenced by the layer 'tokens:name=tokens'"),
                        LinPipeError);
   doc.del_layer(parse_selectors("tokens"));
