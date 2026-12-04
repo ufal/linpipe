@@ -181,7 +181,6 @@ class PlainTextLayer : public Layer {
   std::string text;
 };
 
-%typemap(pytyping) const PlainTextView* plain_text_view "PlainTextView | None";
 /**
  A layer containing tokens, optionally referencing the plain text view they
  come from.
@@ -189,11 +188,9 @@ class PlainTextLayer : public Layer {
  Every token can have a range of bytes in the plain text; a token equal to the
  plain text in its range is not stored separately.
 
- The tokens layer provides a `tokens` view, which accepts any number of `ref`
- selectors, whose values are selectors the referenced plain text view must match
- (see [linpipe.View.matches][]); for example, `tokens:ref=layer_name=text` selects
- tokens of the plain text of the layer named `text`, and a literal colon in the
- value is written as `::`, e.g., `tokens:ref=layer_name=text::plain_text`.*/
+ The tokens layer provides a `tokens` view, which accepts the `ref` selectors
+ described in [linpipe.TokensView][]; for example, `tokens:ref=layer_name=text`
+ selects tokens of the plain text of the layer named `text`.*/
 class TokensLayer : public Layer {
  public:
   LINPIPE_PYI_SIGNATURE(TokensLayer.__init__(name: "str"="", plain_text_view: "PlainTextView | None"=None))

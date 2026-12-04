@@ -17,25 +17,11 @@ namespace linpipe {
 
 namespace {
 
-// The value of a "ref" selector contains selectors which the referenced plain text view must match (see View::matches).
-bool matches_ref(const TokensLayer& layer, const Selector& ref) {
-  return layer.plain_text_view() != nullptr && layer.plain_text_view()->matches(parse_selectors(ref.value));
-}
-
 class TokensLayerView : public TokensView {
  public:
   TokensLayerView(const TokensLayer& layer, std::vector<Selector> selectors) : TokensView(layer, std::move(selectors)) {}
 
-  // The "ref" selectors, which are not canonical, are matched against the referenced plain text view.
-  bool matches(std::span<const Selector> selectors) const override {
-    std::vector<Selector> others;
-    for (const auto& selector : selectors)
-      if (selector.key != "ref")
-        others.push_back(selector);
-      else if (!matches_ref(tokens_layer(), selector))
-        return false;
-    return TokensView::matches(others);
-  }
+  const PlainTextView* plain_text_view() const override { return tokens_layer().plain_text_view(); }
 
   size_t num_tokens() const override { return tokens_layer().num_tokens(); }
   std::string_view token(ptrdiff_t index) const override { return tokens_layer().token(index); }
@@ -173,10 +159,11 @@ std::span<const ViewProvider> TokensLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(TokensView::TYPE)}, {"ref", "*"}},
      [](const Layer& layer, std::span<const Selector> selectors, const Document* /*document*/) -> std::unique_ptr<View> {
-       const auto& tokens_layer = static_cast<const TokensLayer&>(layer);
-       for (const auto& selector : selectors)
-         if (selector.key == "ref" && !matches_ref(tokens_layer, selector)) return nullptr;
-       return std::make_unique<TokensLayerView>(tokens_layer, std::vector<Selector>{{"type", std::string(TokensView::TYPE)}});
+       // The view is provided only if it matches all the selectors, including the "ref" ones (see TokensView::matches).
+       auto view = std::make_unique<TokensLayerView>(static_cast<const TokensLayer&>(layer),
+                                                     std::vector<Selector>{{"type", std::string(TokensView::TYPE)}});
+       if (!view->matches(selectors)) return nullptr;
+       return view;
      }},
   };
   return providers;
