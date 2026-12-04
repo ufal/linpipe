@@ -32,12 +32,15 @@ class View {
   std::span<const Selector> selectors() const { return selectors_; }
 
   // Whether the view matches all the selectors: those with a key starting with "layer_" must match the layer
-  // (with the prefix removed), every other one must match a canonical selector with the same key ("type" if empty).
-  // Views can override it, e.g., to check the canonical selectors describing their references specially.
-  virtual bool matches(std::span<const Selector> selectors) const;
+  // (with the prefix removed), every other one must be matched by matches_selector.
+  bool matches(std::span<const Selector> selectors) const;
 
  protected:
   View(const Layer& layer, std::vector<Selector> selectors) : layer_(&layer), selectors_(std::move(selectors)) {}
+
+  // By default, the selector must match a canonical selector with the same key ("type" if empty); views can
+  // override it to match additional selectors, but every view must still match its canonical selectors.
+  virtual bool matches_selector(const Selector& selector) const;
 
  private:
   const Layer* layer_;

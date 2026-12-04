@@ -23,10 +23,6 @@ class TokensView : public TypedView<TokensView> {
   // The plain text the tokens come from, if any.
   virtual const PlainTextView* plain_text_view() const = 0;
 
-  // Additionally to the canonical selectors, any number of "ref" selectors can be given, the value of each
-  // containing selectors the plain text view must match.
-  bool matches(std::span<const Selector> selectors) const override;
-
   // Negative indices count from the end; an index out of range throws.
   virtual size_t num_tokens() const = 0;
   virtual std::string_view token(ptrdiff_t index) const = 0;
@@ -34,6 +30,10 @@ class TokensView : public TypedView<TokensView> {
 
  protected:
   TokensView(const Layer& layer, std::vector<Selector> selectors) : TypedView(layer, std::move(selectors)) {}
+
+  // Additionally to the canonical selectors, any number of "ref" selectors can be given, the value of each
+  // containing selectors the plain text view must match.
+  bool matches_selector(const Selector& selector) const override;
 };
 
 } // namespace linpipe

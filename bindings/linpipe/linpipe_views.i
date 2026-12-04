@@ -64,7 +64,8 @@ class View {
      The selectors whose key starts with `layer_` must match the layer of the view
      (with the prefix removed, e.g., `layer_name=text`), every other selector must
      match one of the [linpipe.View.selectors][] with the same key, where a missing
-     key means `type`.
+     key means `type`; specific views may support additional selectors, e.g.,
+     the `ref` selectors of [linpipe.TokensView][].
 
      Args:
        selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;

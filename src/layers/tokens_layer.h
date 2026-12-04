@@ -41,7 +41,7 @@ class TokensLayer : public TypedLayer<TokensLayer> {
 
  protected:
   void from_json(Json& json, const Document* document) override;
-  // Additionally to the generic selectors, any number of "ref" selectors can be given, as in TokensView::matches.
+  // Additionally to the generic selectors, any number of "ref" selectors can be given, as in TokensView::matches_selector.
   bool matches_selector(const Selector& selector) const override;
 
   static std::span<const ViewProvider> provided_views();

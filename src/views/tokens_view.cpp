@@ -11,14 +11,9 @@
 
 namespace linpipe {
 
-bool TokensView::matches(std::span<const Selector> selectors) const {
-  std::vector<Selector> others;
-  for (const auto& selector : selectors)
-    if (selector.key != "ref")
-      others.push_back(selector);
-    else if (plain_text_view() == nullptr || !plain_text_view()->matches(parse_selectors(selector.value)))
-      return false;
-  return TypedView::matches(others);
+bool TokensView::matches_selector(const Selector& selector) const {
+  if (selector.key == "ref") return plain_text_view() != nullptr && plain_text_view()->matches(parse_selectors(selector.value));
+  return View::matches_selector(selector);
 }
 
 } // namespace linpipe
