@@ -10,6 +10,7 @@
 %{
 #include "core/view.h"
 #include "views/plain_text_view.h"
+#include "views/labeled_tokens_view.h"
 #include "views/tokens_view.h"
 %}
 
@@ -153,4 +154,81 @@ class TokensView : public View {
       return range ? new Range(*range) : nullptr;
     }
   }
+};
+
+%typemap(pytyping) const TokensView& tokens_view "TokensView";
+/**
+ A view providing labels of tokens.
+
+ The labels are indexed by the tokens of a tokens view; every token has
+ a label, which is an empty string for tokens without a label. The labels can
+ come from a tagset and can encode spans using a span encoding.
+
+ Additionally to its canonical selectors, the view matches any number of `ref`
+ selectors, whose values are selectors its tokens view must match (see
+ [linpipe.View.matches][]); for example, `ref=layer_name=words` matches labels
+ of the tokens of the layer named `words`, and a literal colon in the value is
+ written as `::`, e.g., `ref=layer_name=words::tokens`. The canonical selectors
+ contain the `tagset` when not empty and the `span_encoding` when not `NONE`
+ (see [linpipe.LabeledTokensView.span_encoding][]), but the `tagset` and
+ `span_encoding` selectors are matched against the properties of the view, so
+ they match also these default values. For example, `labeled_tokens:tagset=upos`
+ matches labels of the `upos` tagset, `labeled_tokens:tagset=` labels without
+ a tagset, and `labeled_tokens:span_encoding=NONE` labels not encoding spans.*/
+class LabeledTokensView : public View {
+ public:
+  /**
+   Return the tokens view the labels belong to.
+
+   Returns:
+     the tokens view the labels belong to, which is valid as long as the layer
+     of the view.
+
+   Raises:
+     LinPipeError: if the layer has no tokens view, which happens only for
+       an empty layer created by [linpipe.Layer.create][].*/
+  virtual const TokensView& tokens_view() const = 0;
+
+  /**
+   Return the tagset of the labels.
+
+   Returns:
+     the tagset of the labels, or an empty string when unknown.*/
+  virtual LINPIPE_STRING_VIEW tagset() const = 0;
+
+  %extend {
+    /**
+     Return the span encoding of the labels.
+
+     The supported span encodings are `NONE` (the labels do not encode spans),
+     `IOB` (the IOB1 scheme, where a span starts with `I-` unless it directly
+     follows a span of the same label, then with `B-`), and `BIO` (the IOB2
+     scheme, where every span starts with `B-`).
+
+     Returns:
+       the span encoding of the labels, one of `NONE`, `IOB`, and `BIO`.*/
+    LINPIPE_STRING_VIEW span_encoding() const { return LINPIPE_STRING_VIEW($self->span_encoding().name()); }
+  }
+
+  /**
+   Return the number of tokens.
+
+   Returns:
+     the number of tokens of the tokens view.*/
+  virtual size_t num_tokens() const = 0;
+
+  /**
+   Return the label of the token at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the token.
+
+   Returns:
+     the label of the token at the given index, or an empty string if the token has no label.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  virtual LINPIPE_STRING_VIEW label(ptrdiff_t index) const = 0;
 };
