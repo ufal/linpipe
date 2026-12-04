@@ -24,6 +24,7 @@ class TokensView : public TypedView<TokensView> {
   virtual const PlainTextView* plain_text_view() const = 0;
 
   // Negative indices count from the end; an index out of range throws.
+  // The token ranges are byte offsets in the UTF-8 plain text.
   virtual size_t num_tokens() const = 0;
   virtual std::string_view token(ptrdiff_t index) const = 0;
   virtual std::optional<Range> token_range(ptrdiff_t index) const = 0;

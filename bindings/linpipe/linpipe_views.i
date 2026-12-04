@@ -9,8 +9,9 @@
 
 %{
 #include "core/view.h"
-#include "views/plain_text_view.h"
 #include "views/labeled_tokens_view.h"
+#include "views/plain_text_view.h"
+#include "views/token_spans_view.h"
 #include "views/tokens_view.h"
 %}
 
@@ -145,7 +146,8 @@ class TokensView : public View {
        index: the index of the token.
 
      Returns:
-       the range of the token in bytes of the plain text, or `None` if the token has no range.
+       the range of the token as byte offsets in the UTF-8 plain text, or `None` if
+       the token has no range.
 
      Raises:
        LinPipeError: if the index is out of range.*/
@@ -231,4 +233,52 @@ class LabeledTokensView : public View {
    Raises:
      LinPipeError: if the index is out of range.*/
   virtual LINPIPE_STRING_VIEW label(ptrdiff_t index) const = 0;
+};
+
+/**
+ A view providing spans of tokens.
+
+ The spans are half-open ranges of token indices of a tokens view, sorted by
+ their start ascending and then by their end descending; empty spans are allowed.
+
+ Additionally to its canonical selectors, the view matches any number of `ref`
+ selectors, whose values are selectors its tokens view must match (see
+ [linpipe.View.matches][]); for example, `ref=layer_name=words` matches spans
+ of the tokens of the layer named `words`, and a literal colon in the value is
+ written as `::`, e.g., `ref=layer_name=words::tokens`.*/
+class TokenSpansView : public View {
+ public:
+  /**
+   Return the tokens view the spans belong to.
+
+   Returns:
+     the tokens view the spans belong to, which is valid as long as the layer
+     of the view.
+
+   Raises:
+     LinPipeError: if the layer has no tokens view, which happens only for
+       an empty layer created by [linpipe.Layer.create][].*/
+  virtual const TokensView& tokens_view() const = 0;
+
+  /**
+   Return the number of spans.
+
+   Returns:
+     the number of spans.*/
+  virtual size_t num_spans() const = 0;
+
+  /**
+   Return the span at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the span.
+
+   Returns:
+     the span at the given index, as a half-open range of token indices.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  virtual Range span(ptrdiff_t index) const = 0;
 };

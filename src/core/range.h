@@ -13,7 +13,7 @@
 
 namespace linpipe {
 
-// A half-open range [start, end), usually of byte offsets in a UTF-8 text.
+// A half-open range [start, end) of indices.
 struct Range {
   // A special value representing a missing range, usable where std::optional<Range> would be too large.
   static const Range NONE;

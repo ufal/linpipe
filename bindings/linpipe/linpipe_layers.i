@@ -13,6 +13,7 @@
 #include "core/selector.h"
 #include "layers/labeled_tokens_layer.h"
 #include "layers/plain_text_layer.h"
+#include "layers/token_spans_layer.h"
 #include "layers/tokens_layer.h"
 #include "lib/json/json.h"
 %}
@@ -191,8 +192,8 @@ class PlainTextLayer : public Layer {
  A layer containing tokens, optionally referencing the plain text view they
  come from.
 
- Every token can have a range of bytes in the plain text; a token equal to the
- plain text in its range is not stored separately.
+ Every token can have a range of byte offsets in the UTF-8 plain text; a token
+ equal to the plain text in its range is not stored separately.
 
  The tokens layer provides a `tokens` view, which accepts the `ref` selectors
  described in [linpipe.TokensView][]; for example, `tokens:ref=layer_name=text`
@@ -259,7 +260,8 @@ class TokensLayer : public Layer {
        index: the index of the token.
 
      Returns:
-       the range of the token in bytes of the plain text, or `None` if the token has no range.
+       the range of the token as byte offsets in the UTF-8 plain text, or `None` if
+       the token has no range.
 
      Raises:
        LinPipeError: if the index is out of range.*/
@@ -273,7 +275,7 @@ class TokensLayer : public Layer {
 
      Args:
        token: the token to append.
-       range: the range of the token in bytes of the plain text, if any.
+       range: the range of the token as byte offsets in the UTF-8 plain text, if any.
 
      Raises:
        LinPipeError: if the range is invalid or exceeds the plain text.*/
@@ -389,6 +391,88 @@ class LabeledTokensLayer : public Layer {
   void add_label(LINPIPE_STRING_VIEW label);
 
   /// Remove all labels.
+  void clear();
+};
+
+/**
+ A layer containing spans of tokens of a tokens view.
+
+ The spans are half-open ranges of token indices, sorted by their start ascending
+ and then by their end descending; empty spans are allowed.
+
+ The token spans layer provides a `token_spans` view, which accepts the `ref`
+ selectors described in [linpipe.TokenSpansView][]; for example,
+ `token_spans:ref=layer_name=words` selects spans of the tokens of the layer
+ named `words`. The layer itself also matches these selectors (see
+ [linpipe.Layer.matches][]).*/
+class TokenSpansLayer : public Layer {
+ public:
+  LINPIPE_PYI_SIGNATURE(TokenSpansLayer.__init__(name: "str", tokens_view: "TokensView"))
+  %extend {
+    /**
+     Create a token spans layer without spans.
+
+     The tokens view can be set only in the constructor.
+
+     Args:
+       name: the name of the layer; the layer type is used when empty.
+       tokens_view: the tokens view the spans belong to; it must be a view of
+         a layer of the same document. The layer keeps its own copy of the view,
+         re-created from [linpipe.View.layer][] and [linpipe.View.selectors][].*/
+    TokenSpansLayer(LINPIPE_STRING_VIEW name, const TokensView& tokens_view) {
+      return new TokenSpansLayer(name, tokens_view.layer().create_view<TokensView>(tokens_view.selectors()));
+    }
+  }
+
+  LINPIPE_STRING_VIEW type() const;
+  std::string to_html() const;
+
+  /**
+   Return the tokens view the spans belong to.
+
+   Returns:
+     the tokens view the spans belong to, which is owned by the layer.
+
+   Raises:
+     LinPipeError: if the layer has no tokens view, which happens only for
+       an empty layer created by [linpipe.Layer.create][].*/
+  const TokensView& tokens_view() const;
+
+  /**
+   Return the number of spans.
+
+   Returns:
+     the number of spans.*/
+  size_t num_spans() const;
+
+  /**
+   Return the span at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the span.
+
+   Returns:
+     the span at the given index, as a half-open range of token indices.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  Range span(ptrdiff_t index) const;
+
+  /**
+   Append a span.
+
+   Args:
+     span: the span to append, as a half-open range of token indices.
+
+   Raises:
+     LinPipeError: if the span is invalid, exceeds the tokens of the tokens view,
+       or precedes the last span in the sort order, i.e., it starts before it, or
+       starts at the same token and ends after it.*/
+  void add_span(const Range& span);
+
+  /// Remove all spans.
   void clear();
 };
 

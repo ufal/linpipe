@@ -28,6 +28,7 @@ class TokensLayer : public TypedLayer<TokensLayer> {
   std::vector<const Layer*> references() const override;
 
   // Negative indices count from the end; an index out of range throws.
+  // The token ranges are byte offsets in the UTF-8 plain text.
   size_t num_tokens() const;
   std::string_view token(ptrdiff_t index) const;
   std::optional<Range> token_range(ptrdiff_t index) const;

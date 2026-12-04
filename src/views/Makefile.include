@@ -8,4 +8,5 @@
 # file, You can obtain one at http:#mozilla.org/MPL/2.0/.
 
 LINPIPE_OBJECTS += views/labeled_tokens_view
+LINPIPE_OBJECTS += views/token_spans_view
 LINPIPE_OBJECTS += views/tokens_view
