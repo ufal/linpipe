@@ -8,6 +8,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "lib/xz_stream.h"
+#include "utils/str_icase.h"
 #include "utils/streams.h"
 
 namespace linpipe {
@@ -53,9 +54,9 @@ class CheckedOStreamBuf : public std::streambuf {
 
 // Compression
 Compression compression_from_name(std::string_view name, bool allow_auto, std::source_location location) {
-  if (name == "auto" && allow_auto) return Compression::AUTO;
-  if (name.empty() || name == "none") return Compression::NONE;
-  if (name == "xz") return Compression::XZ;
+  if (allow_auto && str_ascii_icase_eq(name, "auto")) return Compression::AUTO;
+  if (name.empty() || str_ascii_icase_eq(name, "none")) return Compression::NONE;
+  if (str_ascii_icase_eq(name, "xz")) return Compression::XZ;
   throw LinPipeError(location, "Unsupported compression '{}'", name);
 }
 
@@ -72,7 +73,11 @@ std::string_view compression_name(Compression compression, std::source_location 
 }
 
 Compression compression_from_path(const std::filesystem::path& path) {
-  return path.extension() == ".xz" ? Compression::XZ : Compression::NONE;
+  // The native extension is compared directly, because converting it to UTF-8 might fail on Windows.
+  auto extension = path.extension();
+  const auto& native = extension.native();
+  bool xz = native.size() == 3 && native[0] == '.' && (native[1] == 'x' || native[1] == 'X') && (native[2] == 'z' || native[2] == 'Z');
+  return xz ? Compression::XZ : Compression::NONE;
 }
 
 // InputStream
