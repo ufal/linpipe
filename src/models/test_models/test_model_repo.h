@@ -47,7 +47,8 @@ inline void install_test_model(const std::filesystem::path& models_dir, std::str
   for (const auto& file : json_get_array(model_json, "files")) {
     const auto& url = json_get<const std::string&>(file, "url");
     auto compression = file.contains("compression") ? json_get<std::string>(file, "compression") : std::string();
-    InputStream input(source / path_from_utf8(url.substr(url.rfind('/') + 1)), std::ios::binary, compression_from_name(compression, false));
+    InputStream input(source / path_from_utf8(url.substr(url.rfind('/') + 1)), std::ios::binary,
+                      Compression::from_name(compression, false));
     std::ofstream output(target / path_from_utf8(json_get<const std::string&>(file, "name")), std::ios::binary);
     output << input.rdbuf();
   }
