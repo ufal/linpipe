@@ -147,4 +147,39 @@ TEST_CASE("AssetDownloader indexes and validates the entries") {
   CHECK_THROWS_WITH_AS(downloader.assets_json(), doctest::Contains("duplicate"), LinPipeError);
 }
 
+TEST_CASE("AssetDownloader checks the format versions") {
+  TempDir dir("linpipe_asset_downloader_test");
+  install_test_models_json(dir.path());
+  install_test_model(dir.path());
+  auto models_json = json_parse_path(dir.path() / "models.json");
+  auto model_json = json_parse_path(dir.path() / TestModel::MODEL_NAME / "model.json");
+
+  auto check = [&](const Json* version, const char* error) {
+    auto write = [version](Json json, const std::filesystem::path& path) {
+      if (version)
+        json["format_version"] = *version;
+      else
+        json.erase("format_version");
+      std::ofstream(path, std::ios::binary) << json.dump();
+    };
+    write(models_json, dir.path() / "models.json");
+    AssetDownloader index_downloader(AssetDownloader::Local{}, dir.path(), "model");
+    CHECK_THROWS_WITH_AS(index_downloader.assets_json(), doctest::Contains(error), LinPipeError);
+    std::ofstream(dir.path() / "models.json", std::ios::binary) << models_json.dump();
+
+    write(model_json, dir.path() / TestModel::MODEL_NAME / "model.json");
+    AssetDownloader downloader(AssetDownloader::Local{}, dir.path(), "model");
+    CHECK_THROWS_WITH_AS(downloader.get_downloaded_asset(TestModel::MODEL_NAME), doctest::Contains(error), LinPipeError);
+    std::ofstream(dir.path() / TestModel::MODEL_NAME / "model.json", std::ios::binary) << model_json.dump();
+  };
+
+  check(nullptr, "has no format_version");
+  for (const Json& version : {Json(0), Json(-1), Json(1.5), Json("1")}) check(&version, "invalid format_version value");
+  for (const Json& version : {Json(2), Json(UINT64_MAX)}) check(&version, "upgrade to a newer version of LinPipe");
+
+  AssetDownloader downloader(AssetDownloader::Local{}, dir.path(), "model");
+  CHECK(downloader.assets_entry(TestModel::MODEL_NAME));
+  CHECK(downloader.get_downloaded_asset(TestModel::MODEL_NAME) == dir.path() / TestModel::MODEL_NAME);
+}
+
 } // namespace linpipe

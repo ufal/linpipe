@@ -19,6 +19,10 @@ namespace linpipe {
 
 class AssetDownloader {
  public:
+  // The latest format versions of the asset JSONs and the asset index JSONs supported by this LinPipe.
+  static constexpr int ASSET_FORMAT_VERSION_LATEST = 1;
+  static constexpr int ASSETS_FORMAT_VERSION_LATEST = 1;
+
   // Online downloader using a user-specific cache directory.
   AssetDownloader(std::string_view assets_json_url, std::string_view family) : assets_json_url_(assets_json_url), family_(family) {}
 
@@ -39,6 +43,9 @@ class AssetDownloader {
   std::optional<std::filesystem::path> get_downloaded_asset(std::string_view asset_name);
 
   std::filesystem::path get_asset(std::string_view asset_name);
+
+  // Parse the given asset JSON, checking that its format version is supported.
+  Json load_asset_json(const std::filesystem::path& path) const;
 
  private:
   void download_asset(std::string_view asset_name);
