@@ -123,10 +123,12 @@ class Layer {
   std::string timestamp;
 
   /**
-   Return the layers referenced by this layer.
+   Return the layers referenced directly by this layer.
 
    The referenced layers are earlier layers of the same document, so the
-   document must outlive them.
+   document must outlive them. The layers referenced by these layers are not
+   included; they cannot be deleted from the document anyway, because the
+   layers referencing them directly must be deleted first.
 
    Returns:
      the non-null referenced layers.*/

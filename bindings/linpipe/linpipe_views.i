@@ -43,10 +43,12 @@ class View {
   const Layer& layer() const;
 
   /**
-   Return the layers the view refers to.
+   Return the layers the view refers to directly.
 
    The referenced layers are the layer of the view and any other layers the view
-   depends on, which are layers of the same document, so the document must outlive them.
+   depends on that are not referenced by its layer; the layers referenced by these
+   layers are not included. They are layers of the same document, so the document
+   must outlive them.
 
    Returns:
      the non-null referenced layers.*/
