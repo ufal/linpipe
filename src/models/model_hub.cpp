@@ -18,20 +18,22 @@ namespace linpipe {
 
 namespace {
 
-bool any_element_matches(const Json& entry, std::string_view key, const Selector& selector) {
-  if (!entry.contains(key))
-    return false;
-  return std::ranges::any_of(json_get_array(entry, key), [&selector](const Json& element) {
-    return selector.matches(json_get<const std::string&>(element));
-  });
-}
-
+// The name (and an empty key) is matched as a prefix. Any other key matches an entry value of the same key
+// if it is a string, or else any element of an entry value of the key with an appended "s" if it is a list of strings.
 bool matches_selector(const Json& entry, const Selector& selector) {
   if (selector.key.empty() || selector.key == "name")
     return selector.matches(json_get<const std::string&>(entry, "name"), /*prefix_match=*/true);
-  if (selector.key == "operation") return any_element_matches(entry, "operations", selector);
-  if (selector.key == "language") return any_element_matches(entry, "languages", selector);
-  throw LinPipeError{"Unknown model selector key '{}'; the supported ones are 'name', 'operation', and 'language'", selector.key};
+
+  if (auto value = entry.find(selector.key); value != entry.end())
+    return value->is_string() && selector.matches(value->get_ref<const std::string&>());
+
+  if (auto values = entry.find(selector.key + "s"); values != entry.end()) {
+    auto is_string = [](const Json& element) { return element.is_string(); };
+    auto matches = [&selector](const Json& element) { return selector.matches(element.get_ref<const std::string&>()); };
+    return values->is_array() && std::ranges::all_of(*values, is_string) && std::ranges::any_of(*values, matches);
+  }
+
+  return false;
 }
 
 // The normalized absolute path of a model directory, if the name is one.
