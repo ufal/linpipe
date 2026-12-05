@@ -5,6 +5,11 @@
   "description": "Fields shared by every LinPipe asset (models, libraries, ...). Every asset is downloadable, consisting of this config and optionally further files.",
   "type": "object",
   "properties": {
+    "format_version": {
+      "description": "The version of the asset config format; LinPipe refuses to load a version newer than it supports.",
+      "type": "integer",
+      "minimum": 1
+    },
     "name": {
       "description": "Asset name; equal to the 'name' of its entry in the corresponding index file.",
       "type": "string",
@@ -66,5 +71,5 @@
       }
     }
   },
-  "required": ["name", "timestamp", "url"]
+  "required": ["format_version", "name", "timestamp", "url"]
 }

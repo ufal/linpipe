@@ -29,6 +29,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCHEMA_DIRS = [ROOT / "assets" / "schemas", ROOT / "models" / "schemas"]
 
+# The format version of the created index.
+FORMAT_VERSION = 1
+
 # The model.json keys copied to the index entries, in this order.
 ENTRY_KEYS = ["name", "timestamp", "url", "class", "operations", "languages", "requirements"]
 
@@ -82,7 +85,8 @@ def load_entry(path: pathlib.Path, models_dir: pathlib.Path, validator) -> dict:
 
 def format_index(index: dict) -> str:
     entries = ",\n".join(f"    {json.dumps(entry)}" for entry in index["entries"])
-    return f"{{\n  \"timestamp\": {json.dumps(index['timestamp'])},\n  \"entries\": [\n{entries}\n  ]\n}}\n"
+    return (f"{{\n  \"format_version\": {json.dumps(index['format_version'])},\n  \"timestamp\": {json.dumps(index['timestamp'])},\n"
+            f"  \"entries\": [\n{entries}\n  ]\n}}\n")
 
 
 def main() -> None:
@@ -103,7 +107,7 @@ def main() -> None:
 
     entries.sort(key=lambda entry: entry["name"])
     entries.sort(key=lambda entry: entry["timestamp"], reverse=True)
-    index = {"timestamp": entries[0]["timestamp"], "entries": entries}
+    index = {"format_version": FORMAT_VERSION, "timestamp": entries[0]["timestamp"], "entries": entries}
 
     output = format_index(index)
     validate(models_validator, json.loads(output), "index")

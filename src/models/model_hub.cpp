@@ -93,7 +93,7 @@ std::unique_ptr<Model> ModelHub::get_model(std::string_view canonical_name) {
   }
   auto& downloader = local_downloader ? *local_downloader : asset_downloader_;
 
-  Json config = json_parse_path(model_dir / "model.json");
+  Json config = downloader.load_asset_json(model_dir / "model.json");
   auto model_class = json_get<std::string>(config, "class");
 
   Model::Requirements requirements;
