@@ -7,6 +7,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+#include <fstream>
+
 #include "lib/doctest/doctest.h"
 #include "models/model_hub.h"
 #include "models/test_models/test_model.h"
@@ -30,10 +32,10 @@ TEST_CASE("ModelHub locates and loads models") {
 
   // Unmatched selectors need only the model index. Every selector must match: the name
   // as a case-insensitive prefix, operations and languages as any element of their lists.
-  for (const auto* name : {"nonexistent", "model", "name=test_model_x", "test_model:language=de",
-                           "operation=other:language=en", "test_model:language=en:language=de"})
+  // A selector with a key missing in the entry does not match.
+  for (const auto* name : {"nonexistent", "model", "name=test_model_x", "test_model:language=de", "operation=other:language=en",
+                           "test_model:language=en:language=de", "test_model:unknown=key"})
     CHECK_THROWS_WITH_AS(hub.get_canonical_name(name), doctest::Contains("No model matches"), LinPipeError);
-  CHECK_THROWS_WITH_AS(hub.get_canonical_name("test_model:unknown=key"), doctest::Contains("unknown"), LinPipeError);
 
   // The verbatim name, and selectors with a name prefix, operations, and languages; the language is any code or name.
   for (const auto* name : {"test_model-en-261005", "test", "test_model", "name=test_model", "operation=test_operation",
@@ -75,6 +77,33 @@ TEST_CASE("ModelHub locates and loads models") {
     CHECK(model->dir() == dir.path() / TestNoFilesModel::MODEL_NAME);
     CHECK(model->content() == TestNoFilesModel::CONTENT);
   }
+}
+
+TEST_CASE("ModelHub matches string and list-of-strings keys") {
+  TempDir dir("linpipe_model_hub_test");
+  EnvGuard models_dir("LINPIPE_MODELS_DIR", dir.path());
+  EnvGuard offline("LINPIPE_OFFLINE", "1");
+
+  // Additional keys of the test model entry: a string, a list of strings, and values of other types.
+  install_test_models_json(dir.path());
+  auto models_json = json_parse_path(dir.path() / "models.json");
+  auto& entry = json_get_array(models_json, "entries").front();
+  REQUIRE(json_get<const std::string&>(entry, "name") == TestModel::MODEL_NAME);
+  entry["domain"] = "news";
+  entry["tagsets"] = Json{"upos", "xpos"};
+  entry["genre"] = Json{"fiction"};
+  entry["sizes"] = Json{"base", 42};
+  entry["year"] = 2026;
+  std::ofstream(dir.path() / "models.json", std::ios::binary) << models_json.dump();
+  ModelHub hub(TestModel::TEST_MODELS_JSON_URL);
+
+  // A string value is matched by its key, a list of strings by its key without the trailing "s".
+  for (const auto* name : {"domain=news", "domain=NEWS", "tagset=upos", "tagset=xpos", "class=TestModel", "test:domain=news:tagset=upos"})
+    CHECK(hub.get_canonical_name(name) == TestModel::MODEL_NAME);
+
+  // No prefix matching, no list for the key itself, no string for the key with "s", and no other types.
+  for (const auto* name : {"domain=new", "tagsets=upos", "genre=fiction", "domains=news", "size=base", "year=2026", "tagset=ud"})
+    CHECK_THROWS_WITH_AS(hub.get_canonical_name(name), doctest::Contains("No model matches"), LinPipeError);
 }
 
 } // namespace linpipe
