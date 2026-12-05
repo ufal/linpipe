@@ -20,6 +20,8 @@ class PlainTextView : public TypedView<PlainTextView> {
 
   virtual std::string_view text() const = 0;
 
+  std::unique_ptr<Layer> to_layer() const override;
+
  protected:
   PlainTextView(const Layer& layer, std::vector<Selector> selectors) : TypedView(layer, std::move(selectors)) {}
 };

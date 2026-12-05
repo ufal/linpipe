@@ -28,6 +28,8 @@ class TokenSpansView : public TypedView<TokenSpansView> {
   virtual size_t num_spans() const = 0;
   virtual Range span(ptrdiff_t index) const = 0;
 
+  std::unique_ptr<Layer> to_layer() const override;
+
  protected:
   TokenSpansView(const Layer& layer, std::vector<Selector> selectors) : TypedView(layer, std::move(selectors)) {}
 

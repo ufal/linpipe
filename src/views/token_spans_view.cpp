@@ -7,6 +7,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+#include "layers/token_spans_layer.h"
 #include "views/token_spans_view.h"
 
 namespace linpipe {
@@ -14,6 +15,12 @@ namespace linpipe {
 bool TokenSpansView::matches_selector(const Selector& selector) const {
   if (selector.key == "ref") return tokens_view().matches(parse_selectors(selector.value));
   return View::matches_selector(selector);
+}
+
+std::unique_ptr<Layer> TokenSpansView::to_layer() const {
+  auto spans = std::make_unique<TokenSpansLayer>(layer().name, recreate(tokens_view()));
+  for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_spans()); i++) spans->add_span(span(i));
+  return with_layer_metadata(std::move(spans));
 }
 
 } // namespace linpipe
