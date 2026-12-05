@@ -79,7 +79,8 @@ TEST_CASE("AssetDownloader downloads and verifies a model" * doctest::may_fail(t
   CHECK(!downloader.get_downloaded_asset(TestModel::MODEL_NAME));
   {
     EnvGuard offline("LINPIPE_OFFLINE", "1");
-    CHECK_THROWS_WITH_AS(AssetDownloader(TestModel::TEST_MODELS_JSON_URL, "model").get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
+    AssetDownloader offline_downloader(TestModel::TEST_MODELS_JSON_URL, "model");
+    CHECK_THROWS_WITH_AS(offline_downloader.get_asset(TestModel::MODEL_NAME), doctest::Contains("offline"), LinPipeError);
   }
 
   // With a wrong SHA-256 in model.json, the re-download of a missing README.md fails.

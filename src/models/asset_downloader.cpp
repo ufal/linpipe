@@ -63,7 +63,8 @@ std::filesystem::path determine_cache_dirname(std::string_view family) {
   if (auto base = system_cache_dir())
     return *base / path_from_utf8(family_dirname);
 
-  throw LinPipeError("Cannot determine the cache directory for '{}' assets, please set the {} or LINPIPE_CACHE_DIR environment variable", family_dirname, family_env);
+  throw LinPipeError("Cannot determine the cache directory for '{}' assets, please set the {} or LINPIPE_CACHE_DIR environment variable",
+                     family_dirname, family_env);
 }
 
 std::filesystem::path allow_only_simple_filename(const std::filesystem::path& path, std::source_location location = std::source_location::current()) {
@@ -82,7 +83,8 @@ bool is_downloaded_file(const std::filesystem::path& path, uint64_t size = {}) {
   return !ec && actual_size == size;
 }
 
-void download_to_file(std::string_view file_url, const std::filesystem::path& path, uint64_t size = {}, std::string_view sha256 = {}, std::string_view compression = {}, bool replace = false) {
+void download_to_file(std::string_view file_url, const std::filesystem::path& path, uint64_t size = {},
+                      std::string_view sha256 = {}, std::string_view compression = {}, bool replace = false) {
   // First check, without the lock.
   if (!replace && is_downloaded_file(path, size))
     return;
