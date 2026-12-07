@@ -41,6 +41,10 @@ einstall: linpipe | $(VENV)
 lint: | $(VENV)
 	venv/bin/flake8 src
 
+.PHONY: test
+test: | $(VENV)
+	venv/bin/python -m unittest discover -s tests
+
 .PHONY: clean
 clean:
 	rm -rf build/ dist/ *.egg-info/
