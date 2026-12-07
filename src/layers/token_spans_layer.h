@@ -28,12 +28,15 @@ class TokenSpansLayer : public TypedLayer<TokenSpansLayer> {
   const TokensView& tokens_view() const;
   std::vector<const Layer*> references() const override;
 
-  // The spans are half-open ranges of token indices, sorted by start ascending and then by end descending.
+  // The spans are half-open ranges of token indices, sorted by start ascending and then by end descending,
+  // so every span precedes the spans nested in it (from the outermost to the innermost). Spans may nest
+  // and overlap; identical spans are allowed and kept in insertion order.
   // Negative indices count from the end; an index out of range throws.
   size_t num_spans() const { return spans_.size(); }
   Range span(ptrdiff_t index) const;
 
-  // Append a span, which must be valid for the tokens and must not precede the last span in the sort order.
+  // Append a span, which must be valid for the tokens and must not precede the last span in the sort order;
+  // a span identical to the last one is allowed and is placed after it.
   void add_span(const Range& span);
   void clear();
 

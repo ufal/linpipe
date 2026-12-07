@@ -401,7 +401,9 @@ class LabeledTokensLayer : public Layer {
  A layer containing spans of tokens of a tokens view.
 
  The spans are half-open ranges of token indices, sorted by their start ascending
- and then by their end descending; empty spans are allowed.
+ and then by their end descending, so every span precedes the spans nested in it
+ (from the outermost to the innermost); empty spans are allowed. Spans may nest
+ and overlap; identical spans are allowed and kept in insertion order.
 
  The token spans layer provides a `token_spans` view, which accepts the `ref`
  selectors described in [linpipe.TokenSpansView][]; for example,
@@ -465,6 +467,8 @@ class TokenSpansLayer : public Layer {
 
   /**
    Append a span.
+
+   A span identical to the last one is allowed and is placed after it.
 
    Args:
      span: the span to append, as a half-open range of token indices.
