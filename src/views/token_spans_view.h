@@ -23,7 +23,9 @@ class TokenSpansView : public TypedView<TokenSpansView> {
   // The tokens the spans belong to.
   virtual const TokensView& tokens_view() const = 0;
 
-  // The spans are half-open ranges of token indices, sorted by start ascending and then by end descending.
+  // The spans are half-open ranges of token indices, sorted by start ascending and then by end descending,
+  // so every span precedes the spans nested in it (from the outermost to the innermost). Spans may nest
+  // and overlap; identical spans are allowed and kept in insertion order.
   // Negative indices count from the end; an index out of range throws.
   virtual size_t num_spans() const = 0;
   virtual Range span(ptrdiff_t index) const = 0;

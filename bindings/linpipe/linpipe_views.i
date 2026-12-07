@@ -257,7 +257,10 @@ class LabeledTokensView : public View {
  A view providing spans of tokens.
 
  The spans are half-open ranges of token indices of a tokens view, sorted by
- their start ascending and then by their end descending; empty spans are allowed.
+ their start ascending and then by their end descending, so every span precedes
+ the spans nested in it (from the outermost to the innermost); empty spans are
+ allowed. Spans may nest and overlap; identical spans are allowed and kept in
+ insertion order.
 
  Additionally to its canonical selectors, the view matches any number of `ref`
  selectors, whose values are selectors its tokens view must match (see

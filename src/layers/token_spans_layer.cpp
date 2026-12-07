@@ -57,6 +57,7 @@ void TokenSpansLayer::add_span(const Range& span) {
   if (span.start > span.end)
     throw LinPipeError("The span [{}, {}) of layer '{}:name={}' is invalid", span.start, span.end, type(), name);
   check_span_end(*this, span);
+  // Only the sort order is enforced; nested, overlapping, and identical spans are all allowed.
   if (!spans_.empty()) {
     const Range& last = spans_.back();
     if (span.start < last.start || (span.start == last.start && span.end > last.end))
