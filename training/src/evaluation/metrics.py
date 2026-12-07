@@ -47,7 +47,7 @@ class Accuracy(Metric):
 
     def statistics(self, gold: linpipe.Document, system: linpipe.Document) -> collections.Counter[str]:
         gold_view = _create_view(gold, self.selectors, linpipe.LabeledTokensView)
-        system_view = _create_view(system, self.selectors, linpipe.LabeledTokensView)
+        system_view = _create_view(system, self.system_selectors, linpipe.LabeledTokensView)
         _check_same_tokens(gold_view.tokens_view(), system_view.tokens_view())
         correct = sum(gold_view.label(i) == system_view.label(i) for i in range(gold_view.num_tokens()))
         return collections.Counter(correct=correct, total=gold_view.num_tokens())
@@ -66,23 +66,25 @@ class _SpanMetric(Metric):
     """
     DEFAULT_SELECTORS = "labeled_token_spans"
 
-    def __init__(self, selectors: str | None = None, name: str | None = None, labeled: bool = True) -> None:
+    def __init__(self, selectors: str | None = None, name: str | None = None, system_selectors: str | None = None,
+                 labeled: bool = True) -> None:
         """Create the metric.
 
         Args:
-          selectors: the selectors of the compared views; `DEFAULT_SELECTORS` when `None`.
+          selectors: the selectors of the compared gold view; `DEFAULT_SELECTORS` when `None`.
           name: the name of the metric; `NAME` when `None`.
+          system_selectors: the selectors of the compared system view; the gold `selectors` when `None`.
           labeled: whether the labels of the spans must match, when the views provide them.
         """
-        super().__init__(selectors, name)
+        super().__init__(selectors, name, system_selectors)
         self.labeled = labeled
 
     @property
     def statistics_key(self) -> Hashable:
-        return (_SpanMetric, self.selectors, self.labeled)
+        return (_SpanMetric, self.selectors, self.system_selectors, self.labeled)
 
-    def _spans(self, document: linpipe.Document) -> tuple[linpipe.TokensView, collections.Counter[tuple[int, int, str]]]:
-        view = _create_view(document, self.selectors, linpipe.LabeledTokenSpansView, linpipe.TokenSpansView)
+    def _spans(self, document: linpipe.Document, selectors: str) -> tuple[linpipe.TokensView, collections.Counter[tuple[int, int, str]]]:
+        view = _create_view(document, selectors, linpipe.LabeledTokenSpansView, linpipe.TokenSpansView)
         if isinstance(view, linpipe.LabeledTokenSpansView):
             spans_view, labels = view.token_spans_view(), view if self.labeled else None
         else:
@@ -94,8 +96,8 @@ class _SpanMetric(Metric):
         return spans_view.tokens_view(), spans
 
     def statistics(self, gold: linpipe.Document, system: linpipe.Document) -> collections.Counter[str]:
-        gold_tokens, gold_spans = self._spans(gold)
-        system_tokens, system_spans = self._spans(system)
+        gold_tokens, gold_spans = self._spans(gold, self.selectors)
+        system_tokens, system_spans = self._spans(system, self.system_selectors)
         _check_same_tokens(gold_tokens, system_tokens)
         return collections.Counter(correct=(gold_spans & system_spans).total(), gold=gold_spans.total(), system=system_spans.total())
 

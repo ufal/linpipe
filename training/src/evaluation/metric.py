@@ -19,8 +19,9 @@ import linpipe
 class Metric(abc.ABC):
     """A base class of all evaluation metrics.
 
-    A metric compares the views selected by its selectors in the gold and system
-    documents. It first collects additive statistics of every document pair (e.g.,
+    A metric compares the view selected by its selectors in the gold documents with
+    the view selected by its system selectors (the same ones by default) in the
+    system documents. It first collects additive statistics of every document pair (e.g.,
     the number of correct and all tokens) using [statistics][linpipe.training.evaluation.Metric.statistics],
     sums them over the corpus, and then computes the metric value from the sums
     using [compute][linpipe.training.evaluation.Metric.compute]; the metric is
@@ -35,22 +36,25 @@ class Metric(abc.ABC):
     DEFAULT_SELECTORS: ClassVar[str]
     """The default selectors of the compared views."""
 
-    def __init__(self, selectors: str | None = None, name: str | None = None) -> None:
+    def __init__(self, selectors: str | None = None, name: str | None = None, system_selectors: str | None = None) -> None:
         """Create the metric.
 
         Args:
-          selectors: the selectors of the compared views, passed to [linpipe.Document.create_view][]
-            of both the gold and system documents; `DEFAULT_SELECTORS` when `None`.
+          selectors: the selectors of the compared gold view, passed to [linpipe.Document.create_view][]
+            of the gold documents; `DEFAULT_SELECTORS` when `None`.
           name: the name of the metric, used as a key in [linpipe.training.evaluation.EvaluationResult][];
             `NAME` when `None`.
+          system_selectors: the selectors of the compared system view, passed to [linpipe.Document.create_view][]
+            of the system documents; the gold `selectors` when `None`.
         """
         self.selectors = self.DEFAULT_SELECTORS if selectors is None else selectors
+        self.system_selectors = self.selectors if system_selectors is None else system_selectors
         self.name = self.NAME if name is None else name
 
     @property
     def statistics_key(self) -> Hashable:
         """A key identifying the statistics; metrics with equal keys must collect identical statistics."""
-        return (type(self), self.selectors)
+        return (type(self), self.selectors, self.system_selectors)
 
     @abc.abstractmethod
     def statistics(self, gold: linpipe.Document, system: linpipe.Document) -> collections.Counter[str]:
@@ -118,4 +122,4 @@ class Metric(abc.ABC):
         return self.compute(self.corpus_statistics(gold, system))
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}(selectors={self.selectors!r}, name={self.name!r})"
+        return f"{type(self).__name__}(selectors={self.selectors!r}, name={self.name!r}, system_selectors={self.system_selectors!r})"
