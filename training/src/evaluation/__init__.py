@@ -11,4 +11,4 @@
 from .evaluation import Evaluation
 from .evaluation_result import EvaluationResult
 from .metric import Metric
-from .metrics import METRICS, Accuracy, SpanF1, SpanPrecision, SpanRecall
+from .metrics import METRICS, Accuracy, SpanF1

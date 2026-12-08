@@ -9,6 +9,7 @@
 """The base class of all evaluation metrics."""
 
 import abc
+from collections.abc import Sequence
 from typing import ClassVar
 
 import linpipe
@@ -17,18 +18,43 @@ import linpipe
 class Metric(abc.ABC):
     """A base class of all evaluation metrics.
 
+    A metric may compute several values at once (e.g., span F1 together with precision
+    and recall); the `values` given to the constructor select which ones are reported.
+
     The evaluation is "one-shot": [evaluate][linpipe.training.evaluation.Metric.evaluate]
     is given the complete gold and system corpora, so a metric can be implemented
     either directly in Python, or by an external process consuming the whole corpora.
     """
     NAME: ClassVar[str]
-    """The default name of the metric, used as a key in [linpipe.training.evaluation.EvaluationResult][]."""
+    """The default name of the metric, prefixing its value names in [linpipe.training.evaluation.EvaluationResult][];
+    an empty name means no prefix."""
+    VALUES: ClassVar[tuple[str, ...]]
+    """The names of all values the metric can report."""
+    DEFAULT_VALUES: ClassVar[tuple[str, ...]]
+    """The names of the values reported by default."""
     DEFAULT_SELECTORS: ClassVar[str]
     """The default selectors of the compared views."""
 
+    def __init__(self, values: Sequence[str] | None = None) -> None:
+        """Create the metric.
+
+        Args:
+          values: the names of the reported values, a non-empty subset of `VALUES`; `DEFAULT_VALUES` when `None`.
+
+        Raises:
+          ValueError: if no or an unknown value is given.
+        """
+        values = self.DEFAULT_VALUES if values is None else tuple(values)
+        if not values:
+            raise ValueError(f"No values of {type(self).__name__} were given; the available ones are {', '.join(self.VALUES)}")
+        if unknown := [value for value in values if value not in self.VALUES]:
+            raise ValueError(f"Unknown values {', '.join(unknown)} of {type(self).__name__}; "
+                             f"the available ones are {', '.join(self.VALUES)}")
+        self.values = values
+
     @abc.abstractmethod
     def evaluate(self, gold: linpipe.Corpus, system: linpipe.Corpus,
-                 selectors: str | None = None, system_selectors: str | None = None) -> float:
+                 selectors: str | None = None, system_selectors: str | None = None) -> dict[str, float]:
         """Evaluate the metric on the given gold and system corpora.
 
         Args:
@@ -40,7 +66,7 @@ class Metric(abc.ABC):
             of the system documents; the gold `selectors` when `None`.
 
         Returns:
-          the metric value.
+          the reported values keyed by their names, in the order of `values`.
 
         Raises:
           ValueError: if the corpora have a different number of documents or cannot be compared.
@@ -61,4 +87,4 @@ class Metric(abc.ABC):
         return selectors, selectors if system_selectors is None else system_selectors
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}()"
+        return f"{type(self).__name__}(values={self.values!r})"

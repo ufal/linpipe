@@ -12,16 +12,16 @@ from collections.abc import Iterator, Mapping
 
 
 class EvaluationResult(Mapping[str, float]):
-    """The result of an evaluation, i.e., a read-only mapping from metric names to their values.
+    """The result of an evaluation, i.e., a read-only mapping from value names to the values.
 
-    Only the requested metrics are present, in the order they were requested.
+    Only the requested values are present, in the order they were requested.
     """
 
     def __init__(self, metrics: Mapping[str, float] | None = None) -> None:
         """Create the evaluation result.
 
         Args:
-          metrics: the metric values keyed by the metric names.
+          metrics: the values keyed by their names.
         """
         self.metrics: dict[str, float] = dict(metrics or {})
 

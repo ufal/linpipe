@@ -8,9 +8,8 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """The available evaluation metrics."""
 
-import abc
 import collections
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import linpipe
 
@@ -48,7 +47,7 @@ def _sum_over_documents(metric: Metric, gold: linpipe.Corpus, system: linpipe.Co
         try:
             total.update(counts(gold_document, system_document))
         except ValueError as error:
-            raise ValueError(f"Cannot evaluate '{metric.NAME}' on document {index}: {error}") from error
+            raise ValueError(f"Cannot evaluate {type(metric).__name__} on document {index}: {error}") from error
     return total
 
 
@@ -58,15 +57,17 @@ class Accuracy(Metric):
     The compared views must be [linpipe.LabeledTokensView][]s, and the system
     must keep the gold tokenization. The accuracy of a corpus without tokens is 0.
     """
-    NAME = "accuracy"
+    NAME = ""
+    VALUES = ("accuracy",)
+    DEFAULT_VALUES = ("accuracy",)
     DEFAULT_SELECTORS = "labeled_tokens"
 
     def evaluate(self, gold: linpipe.Corpus, system: linpipe.Corpus,
-                 selectors: str | None = None, system_selectors: str | None = None) -> float:
+                 selectors: str | None = None, system_selectors: str | None = None) -> dict[str, float]:
         selectors, system_selectors = self.resolve_selectors(selectors, system_selectors)
         counts = _sum_over_documents(self, gold, system, lambda gold_document, system_document: self._counts(
             gold_document, system_document, selectors, system_selectors))
-        return counts["correct"] / counts["total"] if counts["total"] else 0.0
+        return {"accuracy": counts["correct"] / counts["total"] if counts["total"] else 0.0}
 
     def _counts(self, gold: linpipe.Document, system: linpipe.Document,
                 selectors: str, system_selectors: str) -> collections.Counter[str]:
@@ -77,34 +78,46 @@ class Accuracy(Metric):
         return collections.Counter(correct=correct, total=gold_view.num_tokens())
 
 
-class _SpanMetric(Metric, abc.ABC):
-    """A base class of span metrics, comparing the multisets of gold and system spans.
+class SpanF1(Metric):
+    """The F1 score of spans, comparing the multisets of gold and system spans.
+
+    Besides the F1 score (the harmonic mean of precision and recall), the metric can also
+    report the precision (the fraction of system spans that are also gold spans) and the
+    recall (the fraction of gold spans that are also system spans); all of them are computed
+    from a single pass over the corpora, and all of them are 0 when undefined.
 
     The compared views must be [linpipe.LabeledTokenSpansView][]s, where a span
     matches only if both its tokens and its label are equal, or [linpipe.TokenSpansView][]s
     (or `labeled=False`), where only the tokens of the spans are compared. The
     system must keep the gold tokenization.
     """
+    NAME = "span"
+    VALUES = ("f1", "precision", "recall")
+    DEFAULT_VALUES = ("f1",)
     DEFAULT_SELECTORS = "labeled_token_spans"
 
-    def __init__(self, labeled: bool = True) -> None:
+    def __init__(self, labeled: bool = True, values: Sequence[str] | None = None) -> None:
         """Create the metric.
 
         Args:
           labeled: whether the labels of the spans must match, when the views provide them.
+          values: the names of the reported values, a non-empty subset of `VALUES`; `DEFAULT_VALUES` when `None`.
         """
+        super().__init__(values)
         self.labeled = labeled
 
     def evaluate(self, gold: linpipe.Corpus, system: linpipe.Corpus,
-                 selectors: str | None = None, system_selectors: str | None = None) -> float:
+                 selectors: str | None = None, system_selectors: str | None = None) -> dict[str, float]:
         selectors, system_selectors = self.resolve_selectors(selectors, system_selectors)
         counts = _sum_over_documents(self, gold, system, lambda gold_document, system_document: self._counts(
             gold_document, system_document, selectors, system_selectors))
-        return self._compute(counts["correct"], counts["gold"], counts["system"])
-
-    @abc.abstractmethod
-    def _compute(self, correct: int, gold: int, system: int) -> float:
-        """Compute the metric from the number of correct, gold, and system spans in the corpus."""
+        correct, gold_spans, system_spans = counts["correct"], counts["gold"], counts["system"]
+        values = {
+            "f1": 2 * correct / (gold_spans + system_spans) if gold_spans + system_spans else 0.0,
+            "precision": correct / system_spans if system_spans else 0.0,
+            "recall": correct / gold_spans if gold_spans else 0.0,
+        }
+        return {value: values[value] for value in self.values}
 
     def _spans(self, document: linpipe.Document, selectors: str) -> tuple[linpipe.TokensView, collections.Counter[tuple[int, int, str]]]:
         view = _create_view(document, selectors, linpipe.LabeledTokenSpansView, linpipe.TokenSpansView)
@@ -119,7 +132,7 @@ class _SpanMetric(Metric, abc.ABC):
         return spans_view.tokens_view(), spans
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}(labeled={self.labeled!r})"
+        return f"{type(self).__name__}(labeled={self.labeled!r}, values={self.values!r})"
 
     def _counts(self, gold: linpipe.Document, system: linpipe.Document,
                 selectors: str, system_selectors: str) -> collections.Counter[str]:
@@ -129,31 +142,8 @@ class _SpanMetric(Metric, abc.ABC):
         return collections.Counter(correct=(gold_spans & system_spans).total(), gold=gold_spans.total(), system=system_spans.total())
 
 
-class SpanPrecision(_SpanMetric):
-    """The precision of spans, i.e., the fraction of system spans that are also gold spans; 0 without system spans."""
-    NAME = "span_precision"
-
-    def _compute(self, correct: int, gold: int, system: int) -> float:
-        return correct / system if system else 0.0
-
-
-class SpanRecall(_SpanMetric):
-    """The recall of spans, i.e., the fraction of gold spans that are also system spans; 0 without gold spans."""
-    NAME = "span_recall"
-
-    def _compute(self, correct: int, gold: int, system: int) -> float:
-        return correct / gold if gold else 0.0
-
-
-class SpanF1(_SpanMetric):
-    """The F1 score of spans, i.e., the harmonic mean of span precision and recall; 0 without any spans."""
-    NAME = "span_f1"
-
-    def _compute(self, correct: int, gold: int, system: int) -> float:
-        return 2 * correct / (gold + system) if gold + system else 0.0
-
-
 METRICS: dict[str, Callable[[], Metric]] = {
-    metric.NAME: metric for metric in [Accuracy, SpanPrecision, SpanRecall, SpanF1]
+    "accuracy": Accuracy,
+    "span_f1": SpanF1,
 }
-"""The metrics available by name, created with their default selectors."""
+"""The metrics available by name, created with their default options."""
