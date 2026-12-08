@@ -10,12 +10,11 @@
 
 import unittest
 from collections.abc import Sequence
-from unittest import mock
 
 import linpipe
 
 from linpipe.training.evaluation import (
-    METRICS, Accuracy, Evaluation, EvaluationResult, SpanF1, SpanPrecision, SpanRecall, metrics)
+    METRICS, Accuracy, Evaluation, EvaluationResult, Metric, SpanF1)
 
 
 def make_document(tokens: list[str], tags: list[str] | None = None, spans: Sequence[tuple[int, int, str]] = (),
@@ -75,16 +74,17 @@ class TestEvaluation(unittest.TestCase):
         system_tags[2] = "NOUN"
         system = make_corpus(make_document(SENTENCE, system_tags), make_document(SHORT, SHORT_TAGS))
 
-        self.assertAlmostEqual(Evaluation(gold, system).evaluate("accuracy")["accuracy"], 10 / 11)
+        self.assertAlmostEqual(Evaluation("accuracy").evaluate(gold, system), 10 / 11)
         self.assertAlmostEqual(Accuracy().evaluate(gold, system), 10 / 11)
 
     def test_span_metrics(self) -> None:
         gold = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER"), (4, 6, "LOC")]))
         system = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER"), (4, 6, "ORG"), (4, 5, "LOC")]))
 
-        result = Evaluation(gold, system).evaluate(
+        result = Evaluation.evaluate_all([
             "span_precision", "span_recall", "span_f1",
-            SpanF1(name="unlabeled_f1", labeled=False), SpanF1("token_spans", name="token_spans_f1"))
+            Evaluation(SpanF1(labeled=False), name="unlabeled_f1"), Evaluation("span_f1", "token_spans", name="token_spans_f1"),
+        ], gold, system)
         self.assertAlmostEqual(result["span_precision"], 1 / 3)
         self.assertAlmostEqual(result["span_recall"], 1 / 2)
         self.assertAlmostEqual(result["span_f1"], 2 / 5)
@@ -95,46 +95,66 @@ class TestEvaluation(unittest.TestCase):
         gold = make_corpus(make_document(SHORT, spans=[(0, 1, "LOC")]))
         system = make_corpus(make_document(SHORT, spans=[(0, 1, "LOC"), (0, 1, "LOC")]))
 
-        result = Evaluation(gold, system).evaluate("span_precision", "span_recall")
+        result = Evaluation.evaluate_all(["span_precision", "span_recall"], gold, system)
         self.assertAlmostEqual(result["span_precision"], 1 / 2)
         self.assertAlmostEqual(result["span_recall"], 1)
 
     def test_empty_corpora(self) -> None:
-        result = Evaluation(make_corpus(), make_corpus()).evaluate(*METRICS)
+        result = Evaluation.evaluate_all(list(METRICS), make_corpus(), make_corpus())
         self.assertEqual(dict(result), {name: 0.0 for name in METRICS})
 
     def test_system_selectors(self) -> None:
         gold = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER")]))
         system = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER")], prefix="predicted_"))
-        evaluation = Evaluation(gold, system)
 
-        result = evaluation.evaluate(
-            Accuracy("labeled_tokens:layer_name=tags", system_selectors="labeled_tokens:layer_name=predicted_tags"),
-            SpanF1("labeled_token_spans:layer_name=entity_types",
-                   system_selectors="labeled_token_spans:layer_name=predicted_entity_types"))
+        result = Evaluation.evaluate_all([
+            Evaluation(Accuracy(), "labeled_tokens:layer_name=tags", "labeled_tokens:layer_name=predicted_tags"),
+            Evaluation("span_f1", "labeled_token_spans:layer_name=entity_types",
+                       "labeled_token_spans:layer_name=predicted_entity_types"),
+        ], gold, system)
         self.assertEqual(dict(result), {"accuracy": 1.0, "span_f1": 1.0})
 
         with self.assertRaises(linpipe.LinPipeError):
-            evaluation.evaluate(Accuracy("labeled_tokens:layer_name=tags"))
+            Evaluation("accuracy", "labeled_tokens:layer_name=tags").evaluate(gold, system)
 
-    def test_shared_statistics(self) -> None:
-        gold = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER")]), make_document(SHORT, spans=[(0, 1, "LOC")]))
-        system = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER")]), make_document(SHORT))
-        statistics = metrics._SpanMetric.statistics
+    def test_metric_reused_for_different_corpora_and_layers(self) -> None:
+        f1 = SpanF1()
+        gold = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER"), (4, 6, "LOC")]))
+        perfect = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER"), (4, 6, "LOC")]))
+        partial = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER")]))
+        self.assertAlmostEqual(f1.evaluate(gold, perfect), 1.0)
+        self.assertAlmostEqual(f1.evaluate(gold, partial), 2 / 3)
 
-        with mock.patch.object(metrics._SpanMetric, "statistics", autospec=True, side_effect=statistics) as patched:
-            Evaluation(gold, system).evaluate(SpanPrecision(), SpanRecall(), SpanF1())
-            self.assertEqual(patched.call_count, 2)
+        predicted = make_corpus(make_document(SENTENCE, spans=[(0, 2, "ORG"), (4, 6, "LOC")], prefix="predicted_"))
+        self.assertAlmostEqual(f1.evaluate(gold, predicted, "labeled_token_spans:layer_name=entity_types",
+                                           "labeled_token_spans:layer_name=predicted_entity_types"), 1 / 2)
+        self.assertAlmostEqual(f1.evaluate(gold, predicted, "token_spans:layer_name=entities",
+                                           "token_spans:layer_name=predicted_entities"), 1.0)
 
-            patched.reset_mock()
-            Evaluation(gold, system).evaluate(SpanF1(), SpanF1(name="unlabeled_f1", labeled=False))
-            self.assertEqual(patched.call_count, 4)
+    def test_evaluation_reused_for_different_corpora(self) -> None:
+        evaluation = Evaluation("span_f1", name="ner_f1")
+        gold = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER"), (4, 6, "LOC")]))
+        self.assertAlmostEqual(evaluation.evaluate(gold, gold), 1.0)
+        self.assertAlmostEqual(evaluation.evaluate(gold, make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER")]))), 2 / 3)
+
+    def test_custom_metric(self) -> None:
+        class DocumentCount(Metric):
+            NAME = "documents"
+            DEFAULT_SELECTORS = ""
+
+            def evaluate(self, gold: linpipe.Corpus, system: linpipe.Corpus,
+                         selectors: str | None = None, system_selectors: str | None = None) -> float:
+                return float(len(gold.documents))
+
+        gold = make_corpus(make_document(SHORT, SHORT_TAGS), make_document(SHORT, SHORT_TAGS))
+        system = make_corpus(make_document(SHORT, SHORT_TAGS), make_document(SHORT, SHORT_TAGS))
+        self.assertEqual(dict(Evaluation.evaluate_all([DocumentCount(), "accuracy"], gold, system)), {"documents": 2.0, "accuracy": 1.0})
 
     def test_result(self) -> None:
         gold = make_corpus(make_document(SHORT, SHORT_TAGS, [(0, 1, "LOC")]))
         system = make_corpus(make_document(SHORT, SHORT_TAGS, [(0, 1, "LOC")]))
 
-        result = Evaluation(gold, system).evaluate("span_f1", "accuracy")
+        result = Evaluation.evaluate_all(["span_f1", "accuracy"], gold, system)
         self.assertIsInstance(result, EvaluationResult)
         self.assertEqual(list(result), ["span_f1", "accuracy"])
         self.assertNotIn("span_recall", result)
@@ -142,21 +162,22 @@ class TestEvaluation(unittest.TestCase):
 
     def test_errors(self) -> None:
         with self.assertRaisesRegex(ValueError, "documents"):
-            Evaluation(make_corpus(make_document(SHORT, SHORT_TAGS)), make_corpus())
+            Evaluation.evaluate_all(["accuracy"], make_corpus(make_document(SHORT, SHORT_TAGS)), make_corpus())
+        with self.assertRaisesRegex(ValueError, "documents"):
+            Evaluation("accuracy").evaluate(make_corpus(make_document(SHORT, SHORT_TAGS)), make_corpus())
 
         gold = make_corpus(make_document(SENTENCE, SENTENCE_TAGS), make_document(SHORT, SHORT_TAGS))
         system = make_corpus(make_document(SENTENCE, SENTENCE_TAGS), make_document("Praha is big .".split(), SHORT_TAGS))
-        evaluation = Evaluation(gold, system)
         with self.assertRaisesRegex(ValueError, "document 1.*'Prague'.*'Praha'"):
-            evaluation.evaluate("accuracy")
+            Evaluation("accuracy").evaluate(gold, system)
         with self.assertRaisesRegex(ValueError, "LabeledTokensView"):
-            evaluation.evaluate(Accuracy("token_spans"))
+            Evaluation("accuracy", "token_spans").evaluate(gold, system)
         with self.assertRaisesRegex(ValueError, "No metrics"):
-            evaluation.evaluate()
+            Evaluation.evaluate_all([], gold, system)
         with self.assertRaisesRegex(ValueError, "Unknown metric"):
-            evaluation.evaluate("unknown")
+            Evaluation("unknown")
         with self.assertRaisesRegex(ValueError, "unique"):
-            evaluation.evaluate("accuracy", Accuracy("labeled_tokens:tagset=upos"))
+            Evaluation.evaluate_all(["accuracy", Evaluation(Accuracy(), "labeled_tokens:tagset=upos")], gold, system)
 
 
 if __name__ == "__main__":
