@@ -9,6 +9,7 @@
 """The accuracy of token labels."""
 
 import collections
+from collections.abc import Sequence
 
 import linpipe
 
@@ -27,16 +28,19 @@ class Accuracy(Metric):
     DEFAULT_VALUES = ("accuracy",)
     DEFAULT_SELECTORS = "labeled_tokens"
 
-    def evaluate(self, gold: linpipe.Corpus, system: linpipe.Corpus,
-                 selectors: str | None = None, system_selectors: str | None = None) -> dict[str, float]:
-        selectors, system_selectors = self.resolve_selectors(selectors, system_selectors)
+    def evaluate(self, gold: linpipe.Corpus, system: linpipe.Corpus, selectors: str | None = None,
+                 gold_selectors: str | None = None, system_selectors: str | None = None,
+                 values: Sequence[str] | None = None) -> dict[str, float]:
+        values = self.resolve_values(values)
+        gold_selectors, system_selectors = self.resolve_selectors(selectors, gold_selectors, system_selectors)
         counts = sum_over_documents(self, gold, system, lambda gold_document, system_document: self._counts(
-            gold_document, system_document, selectors, system_selectors))
-        return {"accuracy": counts["correct"] / counts["total"] if counts["total"] else 0.0}
+            gold_document, system_document, gold_selectors, system_selectors))
+        results = {"accuracy": counts["correct"] / counts["total"] if counts["total"] else 0.0}
+        return {value: results[value] for value in values}
 
     def _counts(self, gold: linpipe.Document, system: linpipe.Document,
-                selectors: str, system_selectors: str) -> collections.Counter[str]:
-        gold_view = create_view(gold, selectors, linpipe.LabeledTokensView)
+                gold_selectors: str, system_selectors: str) -> collections.Counter[str]:
+        gold_view = create_view(gold, gold_selectors, linpipe.LabeledTokensView)
         system_view = create_view(system, system_selectors, linpipe.LabeledTokensView)
         check_same_tokens(gold_view.tokens_view(), system_view.tokens_view())
         correct = sum(gold_view.label(i) == system_view.label(i) for i in range(gold_view.num_tokens()))
