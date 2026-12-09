@@ -9,6 +9,5 @@
 """Evaluation module."""
 
 from .evaluation import Evaluation
-from .evaluation_result import EvaluationResult
 from .metric import Metric
 from .metrics import METRICS, Accuracy, SpanF1

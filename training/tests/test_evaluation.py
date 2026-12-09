@@ -15,7 +15,7 @@ from unittest import mock
 import linpipe
 
 from linpipe.training.evaluation import (
-    Accuracy, Evaluation, EvaluationResult, Metric, SpanF1, metrics)
+    Accuracy, Evaluation, Metric, SpanF1, metrics)
 
 
 def make_document(tokens: list[str], tags: list[str] | None = None, spans: Sequence[tuple[int, int, str]] = (),
@@ -117,7 +117,7 @@ class TestEvaluation(unittest.TestCase):
 
     def test_empty_corpora(self) -> None:
         result = Evaluation(["accuracy", SpanF1(values=SpanF1.VALUES)]).evaluate(make_corpus(), make_corpus())
-        self.assertEqual(dict(result), {"accuracy": 0.0, "span_f1": 0.0, "span_precision": 0.0, "span_recall": 0.0})
+        self.assertEqual(result, {"accuracy": 0.0, "span_f1": 0.0, "span_precision": 0.0, "span_recall": 0.0})
 
     def test_names(self) -> None:
         corpus = make_corpus(make_document(SHORT, SHORT_TAGS, [(0, 1, "LOC")]))
@@ -134,7 +134,7 @@ class TestEvaluation(unittest.TestCase):
         test_gold = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER"), (4, 6, "LOC")]))
         test_system = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER")]))
 
-        self.assertEqual(dict(evaluation.evaluate(dev, dev, prefix="dev:")), {"dev:accuracy": 1.0, "dev:ner_f1": 1.0})
+        self.assertEqual(evaluation.evaluate(dev, dev, prefix="dev:"), {"dev:accuracy": 1.0, "dev:ner_f1": 1.0})
         result = evaluation.evaluate(test_gold, test_system, prefix="test:")
         self.assertEqual(list(result), ["test:accuracy", "test:ner_f1"])
         self.assertAlmostEqual(result["test:ner_f1"], 2 / 3)
@@ -149,7 +149,7 @@ class TestEvaluation(unittest.TestCase):
             SpanF1(gold_selectors="labeled_token_spans:layer_name=entity_types",
                    system_selectors="labeled_token_spans:layer_name=predicted_entity_types"),
         ]).evaluate(gold, system)
-        self.assertEqual(dict(result), {"accuracy": 1.0, "span_f1": 1.0})
+        self.assertEqual(result, {"accuracy": 1.0, "span_f1": 1.0})
 
         with self.assertRaises(linpipe.LinPipeError):
             Accuracy(selectors="labeled_tokens:layer_name=tags").evaluate(gold, system)
@@ -194,7 +194,7 @@ class TestEvaluation(unittest.TestCase):
 
         gold = make_corpus(make_document(SHORT, SHORT_TAGS), make_document(SHORT, SHORT_TAGS))
         system = make_corpus(make_document(SHORT, SHORT_TAGS), make_document(SHORT, SHORT_TAGS))
-        self.assertEqual(dict(Evaluation([DocumentCount(), "accuracy"]).evaluate(gold, system)), {"documents": 2.0, "accuracy": 1.0})
+        self.assertEqual(Evaluation([DocumentCount(), "accuracy"]).evaluate(gold, system), {"documents": 2.0, "accuracy": 1.0})
         self.assertEqual(DocumentCount("corpus", values=DocumentCount.VALUES).evaluate(gold, system),
                          {"corpus_documents": 2.0, "corpus_gold_tokens": 0.0})
         with self.assertRaisesRegex(ValueError, "did not compute the values documents"):
@@ -205,10 +205,16 @@ class TestEvaluation(unittest.TestCase):
         system = make_corpus(make_document(SHORT, SHORT_TAGS, [(0, 1, "LOC")]))
 
         result = Evaluation(["span_f1", "accuracy"]).evaluate(gold, system)
-        self.assertIsInstance(result, EvaluationResult)
+        self.assertIs(type(result), dict)
         self.assertEqual(list(result), ["span_f1", "accuracy"])
         self.assertNotIn("span_recall", result)
-        self.assertEqual(str(result), "span_f1: 100.00%, accuracy: 100.00%")
+        self.assertEqual(Evaluation.to_string(result), "span_f1: 100.00%, accuracy: 100.00%")
+
+        logs = {"epoch": 1}
+        for name in ["dev-en", "dev-de"]:
+            logs |= Evaluation(["accuracy"]).evaluate(gold, system, f"{name}:")
+        self.assertEqual(logs, {"epoch": 1, "dev-en:accuracy": 1.0, "dev-de:accuracy": 1.0})
+        self.assertEqual(Evaluation.to_string({"dev:a": 0.5, "dev:b": 0.12345}), "dev:a: 50.00%, dev:b: 12.35%")
 
     def test_errors(self) -> None:
         with self.assertRaisesRegex(ValueError, "documents"):

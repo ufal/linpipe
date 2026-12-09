@@ -8,11 +8,10 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """The evaluation of system corpora against gold corpora using a list of metrics."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import linpipe
 
-from .evaluation_result import EvaluationResult
 from .metric import Metric
 from .metrics import METRICS
 
@@ -31,8 +30,9 @@ class Evaluation:
         ])
         for epoch in range(epochs):
             ...
-            logs = evaluation.evaluate(dev_gold, dev_system, prefix="dev:")
-            print(logs["dev:accuracy"], logs["dev:ner_f1"], logs["dev:ner_precision"], logs["dev:ner_recall"])
+            for name, (gold, system) in dev_corpora.items():
+                logs |= evaluation.evaluate(gold, system, f"{name}:")
+            print(Evaluation.to_string(logs))
         ```
     """
 
@@ -59,7 +59,7 @@ class Evaluation:
         """The names of all reported values, in the order of the metrics, without any prefix."""
         return [name for metric in self.metrics for name in metric.value_names]
 
-    def evaluate(self, gold: linpipe.Corpus, system: linpipe.Corpus, prefix: str = "") -> EvaluationResult:
+    def evaluate(self, gold: linpipe.Corpus, system: linpipe.Corpus, prefix: str = "") -> dict[str, float]:
         """Evaluate all metrics on the given gold and system corpora.
 
         Args:
@@ -76,8 +76,19 @@ class Evaluation:
         """
         if len(gold.documents) != len(system.documents):
             raise ValueError(f"The gold corpus has {len(gold.documents)} documents, but the system one {len(system.documents)}")
-        return EvaluationResult({
-            prefix + name: value for metric in self.metrics for name, value in metric.evaluate(gold, system).items()})
+        return {prefix + name: value for metric in self.metrics for name, value in metric.evaluate(gold, system).items()}
+
+    @staticmethod
+    def to_string(values: Mapping[str, float]) -> str:
+        """Format the given values as percentages, e.g., `dev:accuracy: 97.50%, dev:ner_f1: 89.12%`.
+
+        Args:
+          values: the values to format, e.g., the result of [evaluate][linpipe.training.evaluation.Evaluation.evaluate].
+
+        Returns:
+          the comma-separated values with their names, in the order of the mapping.
+        """
+        return ", ".join(f"{name}: {100 * value:.2f}%" for name, value in values.items())
 
     @staticmethod
     def _resolve_metric(metric: Metric | str) -> Metric:
