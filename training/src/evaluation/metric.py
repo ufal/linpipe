@@ -39,9 +39,12 @@ class Metric(abc.ABC):
     DEFAULT_SELECTORS: ClassVar[str]
     """The default selectors of the compared views."""
 
-    def __init__(self, name: str | None = None, selectors: str | None = None, gold_selectors: str | None = None,
+    def __init__(self, name: str | None = None, selectors: str | None = None, *, gold_selectors: str | None = None,
                  system_selectors: str | None = None, values: Sequence[str] | None = None) -> None:
         """Create the metric.
+
+        Only `name` and `selectors` can be passed positionally; the selectors of a single side
+        (`gold_selectors` or `system_selectors`) and the `values` must be passed by keyword.
 
         Args:
           name: the name of the metric, prefixing the names of its values; `NAME` when `None`.

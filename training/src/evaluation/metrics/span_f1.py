@@ -35,7 +35,7 @@ class SpanF1(Metric):
     DEFAULT_VALUES = ("f1",)
     DEFAULT_SELECTORS = "labeled_token_spans"
 
-    def __init__(self, name: str | None = None, selectors: str | None = None, gold_selectors: str | None = None,
+    def __init__(self, name: str | None = None, selectors: str | None = None, *, gold_selectors: str | None = None,
                  system_selectors: str | None = None, values: Sequence[str] | None = None, labeled: bool = True) -> None:
         """Create the metric.
 
@@ -51,7 +51,7 @@ class SpanF1(Metric):
         Raises:
           ValueError: if no or an unknown value is given.
         """
-        super().__init__(name, selectors, gold_selectors, system_selectors, values)
+        super().__init__(name, selectors, gold_selectors=gold_selectors, system_selectors=system_selectors, values=values)
         self.labeled = labeled
 
     def compute_values(self, gold: linpipe.Corpus, system: linpipe.Corpus) -> dict[str, float]:

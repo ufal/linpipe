@@ -165,6 +165,12 @@ class TestEvaluation(unittest.TestCase):
         metric = SpanF1(selectors=entities, system_selectors=predicted)
         self.assertEqual((metric.gold_selectors, metric.system_selectors), (entities, predicted))
 
+        # Only `name` and `selectors` are positional; the selectors of a single side must be given by keyword.
+        with self.assertRaises(TypeError):
+            SpanF1("ner", entities, predicted)
+        with self.assertRaises(TypeError):
+            Accuracy("upos", "labeled_tokens", "labeled_tokens")
+
         self.assertAlmostEqual(SpanF1().evaluate(gold, system)["span_f1"], 1 / 2)
         with self.assertRaises(linpipe.LinPipeError):
             SpanF1(selectors=entities).evaluate(gold, system)
