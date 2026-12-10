@@ -13,7 +13,6 @@ from collections.abc import Mapping, Sequence
 import linpipe
 
 from .metric import Metric
-from .metrics import METRICS
 
 
 class Evaluation:
@@ -25,7 +24,7 @@ class Evaluation:
     Example:
         ```python
         evaluation = Evaluation([
-            "accuracy",
+            Accuracy(),
             SpanF1("ner", "labeled_token_spans:tagset=conll", values=["f1", "precision", "recall"]),
         ])
         for epoch in range(epochs):
@@ -36,19 +35,21 @@ class Evaluation:
         ```
     """
 
-    def __init__(self, metrics: Sequence[Metric | str]) -> None:
+    def __init__(self, metrics: Sequence[Metric]) -> None:
         """Create the evaluation.
 
         Args:
-          metrics: the metrics to evaluate, either [linpipe.training.evaluation.Metric][] instances,
-            or names of [linpipe.training.evaluation.METRICS][] metrics, created with their default options.
+          metrics: the [linpipe.training.evaluation.Metric][]s to evaluate.
 
         Raises:
-          ValueError: if no or an unknown metric is given, or the names of the reported values are not unique.
+          ValueError: if no metric is given, or the names of the reported values are not unique.
+          TypeError: if a given metric is not a [linpipe.training.evaluation.Metric][].
         """
         if not metrics:
-            raise ValueError(f"No metrics to evaluate were given; the available ones are {', '.join(METRICS)}")
-        self.metrics = [self._resolve_metric(metric) for metric in metrics]
+            raise ValueError("No metrics to evaluate were given")
+        if invalid := [metric for metric in metrics if not isinstance(metric, Metric)]:
+            raise TypeError(f"The metrics must be Metric instances, not {', '.join(map(repr, invalid))}")
+        self.metrics = list(metrics)
 
         names = self.value_names
         if duplicates := sorted({name for name in names if names.count(name) > 1}):
@@ -89,14 +90,6 @@ class Evaluation:
           the comma-separated values with their names, in the order of the mapping.
         """
         return ", ".join(f"{name}: {100 * value:.2f}%" for name, value in values.items())
-
-    @staticmethod
-    def _resolve_metric(metric: Metric | str) -> Metric:
-        if isinstance(metric, Metric):
-            return metric
-        if metric not in METRICS:
-            raise ValueError(f"Unknown metric '{metric}'; the available ones are {', '.join(METRICS)}")
-        return METRICS[metric]()
 
     def __repr__(self) -> str:
         return f"Evaluation({self.metrics!r})"

@@ -77,7 +77,7 @@ class TestEvaluation(unittest.TestCase):
 
         self.assertEqual(Accuracy().evaluate(gold, system).keys(), {"accuracy"})
         self.assertAlmostEqual(Accuracy().evaluate(gold, system)["accuracy"], 10 / 11)
-        self.assertAlmostEqual(Evaluation(["accuracy"]).evaluate(gold, system)["accuracy"], 10 / 11)
+        self.assertAlmostEqual(Evaluation([Accuracy()]).evaluate(gold, system)["accuracy"], 10 / 11)
 
     def test_span_metrics(self) -> None:
         gold = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER"), (4, 6, "LOC")]))
@@ -116,7 +116,7 @@ class TestEvaluation(unittest.TestCase):
         self.assertAlmostEqual(result["span_recall"], 1)
 
     def test_empty_corpora(self) -> None:
-        result = Evaluation(["accuracy", SpanF1(values=SpanF1.VALUES)]).evaluate(make_corpus(), make_corpus())
+        result = Evaluation([Accuracy(), SpanF1(values=SpanF1.VALUES)]).evaluate(make_corpus(), make_corpus())
         self.assertEqual(result, {"accuracy": 0.0, "span_f1": 0.0, "span_precision": 0.0, "span_recall": 0.0})
 
     def test_names(self) -> None:
@@ -134,11 +134,11 @@ class TestEvaluation(unittest.TestCase):
         # An empty name means no prefix at all.
         self.assertEqual(SpanF1("").evaluate(corpus, corpus), {"f1": 1.0})
         self.assertEqual(SpanF1("", values=["recall", "f1"]).value_names, ["recall", "f1"])
-        self.assertEqual(Evaluation(["accuracy", Accuracy("upos"), SpanF1("ner", values=["recall", "f1"])]).value_names,
+        self.assertEqual(Evaluation([Accuracy(), Accuracy("upos"), SpanF1("ner", values=["recall", "f1"])]).value_names,
                          ["accuracy", "upos", "ner_recall", "ner_f1"])
 
     def test_prefix(self) -> None:
-        evaluation = Evaluation(["accuracy", SpanF1("ner")])
+        evaluation = Evaluation([Accuracy(), SpanF1("ner")])
         dev = make_corpus(make_document(SHORT, SHORT_TAGS, [(0, 1, "LOC")]))
         test_gold = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER"), (4, 6, "LOC")]))
         test_system = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER")]))
@@ -209,7 +209,7 @@ class TestEvaluation(unittest.TestCase):
 
         gold = make_corpus(make_document(SHORT, SHORT_TAGS), make_document(SHORT, SHORT_TAGS))
         system = make_corpus(make_document(SHORT, SHORT_TAGS), make_document(SHORT, SHORT_TAGS))
-        self.assertEqual(Evaluation([DocumentCount(), "accuracy"]).evaluate(gold, system), {"documents": 2.0, "accuracy": 1.0})
+        self.assertEqual(Evaluation([DocumentCount(), Accuracy()]).evaluate(gold, system), {"documents": 2.0, "accuracy": 1.0})
         self.assertEqual(DocumentCount("corpus", values=DocumentCount.VALUES).evaluate(gold, system),
                          {"corpus_documents": 2.0, "corpus_gold_tokens": 0.0})
         with self.assertRaisesRegex(ValueError, "did not compute the values documents"):
@@ -219,7 +219,7 @@ class TestEvaluation(unittest.TestCase):
         gold = make_corpus(make_document(SHORT, SHORT_TAGS, [(0, 1, "LOC")]))
         system = make_corpus(make_document(SHORT, SHORT_TAGS, [(0, 1, "LOC")]))
 
-        result = Evaluation(["span_f1", "accuracy"]).evaluate(gold, system)
+        result = Evaluation([SpanF1(), Accuracy()]).evaluate(gold, system)
         self.assertIs(type(result), dict)
         self.assertEqual(list(result), ["span_f1", "accuracy"])
         self.assertNotIn("span_recall", result)
@@ -227,13 +227,13 @@ class TestEvaluation(unittest.TestCase):
 
         logs = {"epoch": 1}
         for name in ["dev-en", "dev-de"]:
-            logs |= Evaluation(["accuracy"]).evaluate(gold, system, f"{name}:")
+            logs |= Evaluation([Accuracy()]).evaluate(gold, system, f"{name}:")
         self.assertEqual(logs, {"epoch": 1, "dev-en:accuracy": 1.0, "dev-de:accuracy": 1.0})
         self.assertEqual(Evaluation.to_string({"dev:a": 0.5, "dev:b": 0.12345}), "dev:a: 50.00%, dev:b: 12.35%")
 
     def test_errors(self) -> None:
         with self.assertRaisesRegex(ValueError, "documents"):
-            Evaluation(["accuracy"]).evaluate(make_corpus(make_document(SHORT, SHORT_TAGS)), make_corpus())
+            Evaluation([Accuracy()]).evaluate(make_corpus(make_document(SHORT, SHORT_TAGS)), make_corpus())
         with self.assertRaisesRegex(ValueError, "documents"):
             Accuracy().evaluate(make_corpus(make_document(SHORT, SHORT_TAGS)), make_corpus())
 
@@ -245,16 +245,18 @@ class TestEvaluation(unittest.TestCase):
             Accuracy(selectors="token_spans").evaluate(gold, system)
         with self.assertRaisesRegex(ValueError, "No metrics"):
             Evaluation([])
-        with self.assertRaisesRegex(ValueError, "Unknown metric"):
-            Evaluation(["unknown"])
+        with self.assertRaisesRegex(TypeError, "Metric instances.*'accuracy'"):
+            Evaluation([Accuracy(), "accuracy"])
+        with self.assertRaisesRegex(TypeError, "Metric instances"):
+            Evaluation([Accuracy])
         with self.assertRaisesRegex(ValueError, "Unknown values accuracy of SpanF1"):
             SpanF1(values=["f1", "accuracy"])
         with self.assertRaisesRegex(ValueError, "No values"):
             SpanF1(values=[])
         with self.assertRaisesRegex(ValueError, "unique.*accuracy"):
-            Evaluation(["accuracy", Accuracy(selectors="labeled_tokens:tagset=upos")])
+            Evaluation([Accuracy(), Accuracy(selectors="labeled_tokens:tagset=upos")])
         with self.assertRaisesRegex(ValueError, "unique.*span_f1"):
-            Evaluation([SpanF1(values=["recall", "f1"]), "span_f1"])
+            Evaluation([SpanF1(values=["recall", "f1"]), SpanF1()])
         with self.assertRaisesRegex(ValueError, "unique.*upos"):
             Evaluation([Accuracy("upos"), SpanF1("upos")])
 
