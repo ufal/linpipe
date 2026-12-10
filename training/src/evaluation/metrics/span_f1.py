@@ -40,7 +40,8 @@ class SpanF1(Metric):
         """Create the metric.
 
         Args:
-          name: the name of the metric, prefixing the names of its values; `NAME` when `None`.
+          name: the name of the metric; a single reported value is keyed by just this name,
+            several reported values are prefixed by it. When `None`, the values are prefixed by `NAME`.
           selectors: the selectors of both compared views, used when `gold_selectors` or `system_selectors`
             are `None`; `DEFAULT_SELECTORS` when `None`.
           gold_selectors: the selectors of the compared gold view; `selectors` when `None`.

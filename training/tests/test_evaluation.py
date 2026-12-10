@@ -88,12 +88,12 @@ class TestEvaluation(unittest.TestCase):
             SpanF1("unlabeled", labeled=False),
             SpanF1("token_spans", "token_spans"),
         ]).evaluate(gold, system)
-        self.assertEqual(list(result), ["span_precision", "span_recall", "span_f1", "unlabeled_f1", "token_spans_f1"])
+        self.assertEqual(list(result), ["span_precision", "span_recall", "span_f1", "unlabeled", "token_spans"])
         self.assertAlmostEqual(result["span_precision"], 1 / 3)
         self.assertAlmostEqual(result["span_recall"], 1 / 2)
         self.assertAlmostEqual(result["span_f1"], 2 / 5)
-        self.assertAlmostEqual(result["unlabeled_f1"], 4 / 5)
-        self.assertAlmostEqual(result["token_spans_f1"], 4 / 5)
+        self.assertAlmostEqual(result["unlabeled"], 4 / 5)
+        self.assertAlmostEqual(result["token_spans"], 4 / 5)
 
     def test_span_values_are_computed_in_one_pass(self) -> None:
         gold = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER")]), make_document(SHORT, spans=[(0, 1, "LOC")]))
@@ -122,11 +122,20 @@ class TestEvaluation(unittest.TestCase):
     def test_names(self) -> None:
         corpus = make_corpus(make_document(SHORT, SHORT_TAGS, [(0, 1, "LOC")]))
 
-        self.assertEqual(Accuracy("upos").evaluate(corpus, corpus), {"upos_accuracy": 1.0})
-        self.assertEqual(SpanF1("").evaluate(corpus, corpus), {"f1": 1.0})
+        # Without a name, the values are prefixed by the metric's NAME (none for Accuracy).
+        self.assertEqual(Accuracy().evaluate(corpus, corpus), {"accuracy": 1.0})
+        self.assertEqual(SpanF1().evaluate(corpus, corpus), {"span_f1": 1.0})
+        self.assertEqual(SpanF1(values=["recall", "f1"]).value_names, ["span_recall", "span_f1"])
+        # An explicit name keys a single value directly, and prefixes several values.
+        self.assertEqual(Accuracy("upos").evaluate(corpus, corpus), {"upos": 1.0})
+        self.assertEqual(SpanF1("ner").evaluate(corpus, corpus), {"ner": 1.0})
+        self.assertEqual(SpanF1("ner", values=["recall"]).value_names, ["ner"])
         self.assertEqual(SpanF1("ner", values=["recall", "f1"]).value_names, ["ner_recall", "ner_f1"])
-        self.assertEqual(Evaluation(["accuracy", SpanF1("ner", values=["recall", "f1"])]).value_names,
-                         ["accuracy", "ner_recall", "ner_f1"])
+        # An empty name means no prefix at all.
+        self.assertEqual(SpanF1("").evaluate(corpus, corpus), {"f1": 1.0})
+        self.assertEqual(SpanF1("", values=["recall", "f1"]).value_names, ["recall", "f1"])
+        self.assertEqual(Evaluation(["accuracy", Accuracy("upos"), SpanF1("ner", values=["recall", "f1"])]).value_names,
+                         ["accuracy", "upos", "ner_recall", "ner_f1"])
 
     def test_prefix(self) -> None:
         evaluation = Evaluation(["accuracy", SpanF1("ner")])
@@ -134,11 +143,11 @@ class TestEvaluation(unittest.TestCase):
         test_gold = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER"), (4, 6, "LOC")]))
         test_system = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER")]))
 
-        self.assertEqual(evaluation.evaluate(dev, dev, prefix="dev:"), {"dev:accuracy": 1.0, "dev:ner_f1": 1.0})
+        self.assertEqual(evaluation.evaluate(dev, dev, prefix="dev:"), {"dev:accuracy": 1.0, "dev:ner": 1.0})
         result = evaluation.evaluate(test_gold, test_system, prefix="test:")
-        self.assertEqual(list(result), ["test:accuracy", "test:ner_f1"])
-        self.assertAlmostEqual(result["test:ner_f1"], 2 / 3)
-        self.assertEqual(list(evaluation.evaluate(dev, dev)), ["accuracy", "ner_f1"])
+        self.assertEqual(list(result), ["test:accuracy", "test:ner"])
+        self.assertAlmostEqual(result["test:ner"], 2 / 3)
+        self.assertEqual(list(evaluation.evaluate(dev, dev)), ["accuracy", "ner"])
 
     def test_gold_and_system_selectors(self) -> None:
         gold = make_corpus(make_document(SENTENCE, SENTENCE_TAGS, [(0, 2, "PER")]))
@@ -181,8 +190,8 @@ class TestEvaluation(unittest.TestCase):
         evaluation = Evaluation([SpanF1("ner")])
         gold = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER"), (4, 6, "LOC")]))
         partial = make_corpus(make_document(SENTENCE, spans=[(0, 2, "PER")]))
-        self.assertAlmostEqual(evaluation.evaluate(gold, gold)["ner_f1"], 1.0)
-        self.assertAlmostEqual(evaluation.evaluate(gold, partial)["ner_f1"], 2 / 3)
+        self.assertAlmostEqual(evaluation.evaluate(gold, gold)["ner"], 1.0)
+        self.assertAlmostEqual(evaluation.evaluate(gold, partial)["ner"], 2 / 3)
 
     def test_custom_metric(self) -> None:
         class DocumentCount(Metric):
@@ -246,6 +255,8 @@ class TestEvaluation(unittest.TestCase):
             Evaluation(["accuracy", Accuracy(selectors="labeled_tokens:tagset=upos")])
         with self.assertRaisesRegex(ValueError, "unique.*span_f1"):
             Evaluation([SpanF1(values=["recall", "f1"]), "span_f1"])
+        with self.assertRaisesRegex(ValueError, "unique.*upos"):
+            Evaluation([Accuracy("upos"), SpanF1("upos")])
 
 
 if __name__ == "__main__":
