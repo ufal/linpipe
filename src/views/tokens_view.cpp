@@ -17,11 +17,13 @@ bool TokensView::matches_selector(const Selector& selector) const {
   return View::matches_selector(selector);
 }
 
-std::unique_ptr<Layer> TokensView::to_layer() const {
+std::vector<std::unique_ptr<Layer>> TokensView::to_layer() const {
+  std::vector<std::unique_ptr<Layer>> layers;
   const auto* plain_text = plain_text_view();
-  auto tokens = std::make_unique<TokensLayer>(layer().name, plain_text ? recreate(*plain_text) : nullptr);
+  auto tokens = std::make_unique<TokensLayer>(std::string_view{}, plain_text ? recreate(*plain_text, layers) : nullptr);
   for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_tokens()); i++) tokens->add_token(token(i), token_range(i));
-  return with_layer_metadata(std::move(tokens));
+  add_with_layer_metadata(std::move(tokens), layers);
+  return layers;
 }
 
 } // namespace linpipe

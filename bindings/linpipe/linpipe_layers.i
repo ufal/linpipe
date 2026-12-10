@@ -573,4 +573,3 @@ class LabeledTokenSpansLayer : public Layer {
   void clear();
 };
 
-LINPIPE_UNIQUE_PTR_VECTOR(Layers, Layer, "A vector of layers.");

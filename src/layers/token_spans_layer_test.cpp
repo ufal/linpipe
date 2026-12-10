@@ -158,9 +158,13 @@ TEST_CASE("TokenSpansLayer View::to_layer") {
   const auto* words = add_tokens(doc, "words", {"John", "Smith", "sleeps", "."});
   const auto* spans = add_token_spans(doc, "entities", words);
 
-  auto copy = spans->create_view({})->to_layer();
+  auto layers = spans->create_view({})->to_layer();
+  REQUIRE(layers.size() == 1);
+  const auto& copy = layers.back();
   CHECK(dynamic_cast<TokenSpansLayer*>(copy.get()));
   CHECK(copy->references() == std::vector<const Layer*>{words});
+  CHECK(copy->name == "token_spans");
+  copy->name = spans->name;
   CHECK(copy->to_json() == spans->to_json());
 }
 

@@ -29,7 +29,7 @@ class LabeledTokenSpansView : public TypedView<LabeledTokenSpansView> {
   // The labels can be empty, which is the default for spans without a label.
   virtual std::string_view label(ptrdiff_t index) const = 0;
 
-  std::unique_ptr<Layer> to_layer() const override;
+  std::vector<std::unique_ptr<Layer>> to_layer() const override;
 
  protected:
   LabeledTokenSpansView(const Layer& layer, std::vector<Selector> selectors) : TypedView(layer, std::move(selectors)) {}

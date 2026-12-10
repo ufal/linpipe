@@ -45,6 +45,34 @@ class Document {
      Raises:
        LinPipeError: if the layer references a layer not in the document.*/
     const Layer& add_layer(Layer& layer) { return $self->add_layer(layer.move_to_unique()); }
+
+    /**
+     Add the given layers to the document, in order.
+
+     The layers are added as by [linpipe.Document.add_layer][], but they are removed
+     from the given vector without being re-allocated, so a layer may reference the
+     earlier ones, as do the layers returned by [linpipe.View.to_layer][].
+
+     Args:
+       layers: the layers to add, from the earliest one; the vector is emptied.
+
+     Returns:
+       a reference to the last added layer, which is owned by the document and must not be modified.
+
+     Raises:
+       LinPipeError: if there are no layers, or if a layer references a layer not in the document;
+         then the failed layer is discarded, the earlier ones stay in the document, and the later
+         ones stay in the vector.*/
+    const Layer& add_layers(std::vector<std::unique_ptr<Layer>>& layers) {
+      if (layers.empty()) throw LinPipeError("No layers to add to the document");
+      const Layer* last = nullptr;
+      while (!layers.empty()) {
+        auto layer = std::move(layers.front());
+        layers.erase(layers.begin());
+        last = &$self->add_layer(std::move(layer));
+      }
+      return *last;
+    }
   }
 
   LINPIPE_PYI_SIGNATURE(Document.get_layer(selectors: "str"=""))

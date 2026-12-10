@@ -25,12 +25,11 @@ bool View::matches_selector(const Selector& selector) const {
   });
 }
 
-std::unique_ptr<Layer> View::with_layer_metadata(std::unique_ptr<Layer> target) const {
-  target->name = layer_->name;
+void View::add_with_layer_metadata(std::unique_ptr<Layer> target, std::vector<std::unique_ptr<Layer>>& layers) const {
   target->model = layer_->model;
   target->license = layer_->license;
   target->timestamp = layer_->timestamp;
-  return target;
+  layers.push_back(std::move(target));
 }
 
 } // namespace linpipe

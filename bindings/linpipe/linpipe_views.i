@@ -16,9 +16,10 @@
 #include "views/tokens_view.h"
 %}
 
-// Defined before the View and Layer classes, whose references methods return it.
+// Defined before the View and Layer classes, whose references and to_layer methods return them.
 class Layer;
 LINPIPE_PTR_VECTOR(LayerReferences, Layer, "A vector of references to layers.");
+LINPIPE_UNIQUE_PTR_VECTOR(Layers, Layer, "A vector of layers.");
 
 /**
  A base class of all LinPipe views.
@@ -87,16 +88,25 @@ class View {
   %newobject to_layer;
   %extend {
     /**
-     Create a new layer providing an equivalent view.
+     Create new layers providing an equivalent view.
 
-     The new layer has the name, model, license, and timestamp of [linpipe.View.layer][].
-     It is a shallow copy: the views it refers to (e.g., [linpipe.TokensView.plain_text_view][])
-     are re-created from the same layers, which are not copied, so their document must
-     outlive the new layer.
+     The new layers are in topological order: the last one provides the equivalent view,
+     and every layer may refer to the earlier ones, so they should be added to a document
+     by [linpipe.Document.add_layers][]. All of them have the default name of their type
+     (made unique by the document when added), and the model, license, and timestamp of
+     [linpipe.View.layer][].
+
+     The result is a shallow copy: the views this view refers to (e.g.,
+     [linpipe.TokensView.plain_text_view][]) are re-created from the same layers, which
+     are not copied, so their document must outlive the new layers. However, the referred
+     views provided by [linpipe.View.layer][] itself (e.g., the token spans of labeled
+     token spans provided by a labeled tokens layer) are converted to the earlier new
+     layers, so the new layers do not depend on [linpipe.View.layer][]; the views
+     referring to the earlier new layers then have their canonical selectors.
 
      Returns:
-       a new standalone layer, whose views are equivalent to this view.*/
-    Layer* to_layer() const { return $self->to_layer().release(); }
+       the new standalone layers, the last of which provides a view equivalent to this view.*/
+    std::vector<std::unique_ptr<Layer>>* to_layer() const { return new std::vector<std::unique_ptr<Layer>>($self->to_layer()); }
   }
 };
 
