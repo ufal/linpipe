@@ -10,4 +10,4 @@
 
 from .evaluation import Evaluation
 from .metric import Metric
-from .metrics import METRICS, Accuracy, SpanF1
+from .metrics import Accuracy, SpanF1
