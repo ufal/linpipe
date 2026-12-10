@@ -245,7 +245,7 @@ TEST_CASE("LabeledTokenSpansView::to_layer of a labeled tokens layer") {
   CHECK(labeled->label(1) == "LOC");
 
   // The layers can be added to the document in order, after which the original layer can be removed.
-  for (auto& layer : layers) doc.add_layer(std::move(layer));
+  CHECK(&doc.add_layers(std::move(layers)) == labeled);
   CHECK(doc.layers()[2].get() == spans);
   CHECK(doc.layers()[3].get() == labeled);
   CHECK(labeled->to_json()["references"]["token_spans_view"] == "layer_name=token_spans:type=token_spans");

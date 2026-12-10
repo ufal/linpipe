@@ -25,6 +25,11 @@ class Document {
   template<std::derived_from<Layer> T>
   const T& add_layer(std::unique_ptr<T> layer);
 
+  // Adds the non-empty list of layers in order as by add_layer, so a layer can reference the earlier ones, as do
+  // the layers returned by View::to_layer; returns the last one. If a layer cannot be added, the earlier ones
+  // stay in the document.
+  const Layer& add_layers(std::vector<std::unique_ptr<Layer>> layers);
+
   // The latest layer matching all the selectors; if there is none, throws or returns nullptr.
   const Layer* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true) const;
   // The same, additionally checking that the found layer is a T.
