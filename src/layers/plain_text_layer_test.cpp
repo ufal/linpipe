@@ -141,8 +141,12 @@ TEST_CASE("PlainTextLayer View::to_layer") {
   layer.license = "CC BY-SA";
   layer.timestamp = "2026-01-01T12:00:00Z";
 
-  auto copy = layer.create_view({})->to_layer();
+  auto layers = layer.create_view({})->to_layer();
+  REQUIRE(layers.size() == 1);
+  const auto& copy = layers.back();
   CHECK(dynamic_cast<PlainTextLayer*>(copy.get()));
+  CHECK(copy->name == "plain_text");
+  copy->name = layer.name;
   CHECK(copy->to_json() == layer.to_json());
 }
 

@@ -12,10 +12,12 @@
 
 namespace linpipe {
 
-std::unique_ptr<Layer> PlainTextView::to_layer() const {
-  auto plain_text = std::make_unique<PlainTextLayer>(layer().name);
+std::vector<std::unique_ptr<Layer>> PlainTextView::to_layer() const {
+  std::vector<std::unique_ptr<Layer>> layers;
+  auto plain_text = std::make_unique<PlainTextLayer>();
   plain_text->text = text();
-  return with_layer_metadata(std::move(plain_text));
+  add_with_layer_metadata(std::move(plain_text), layers);
+  return layers;
 }
 
 } // namespace linpipe

@@ -49,6 +49,29 @@ TEST_CASE("Document::add_layer") {
   CHECK(doc.layers().size() == 6);
 }
 
+TEST_CASE("Document::add_layers") {
+  Document doc;
+  CHECK_THROWS_WITH_AS(doc.add_layers({}), doctest::Contains("Cannot add an empty list of layers"), LinPipeError);
+
+  // The layers are not re-allocated, so a layer can reference the earlier ones.
+  std::vector<std::unique_ptr<Layer>> layers;
+  const auto* text = layers.emplace_back(std::make_unique<PlainTextLayer>()).get();
+  const auto* tokens = layers.emplace_back(std::make_unique<TokensLayer>("", text->create_view<PlainTextView>({}))).get();
+  CHECK(&doc.add_layers(std::move(layers)) == tokens);
+  REQUIRE(doc.layers().size() == 2);
+  CHECK(doc.layers()[0].get() == text);
+  CHECK(doc.layers()[1].get() == tokens);
+  CHECK(tokens->references() == std::vector<const Layer*>{text});
+
+  // If a layer cannot be added, the earlier ones stay in the document.
+  PlainTextLayer standalone;
+  layers.clear();
+  layers.push_back(std::make_unique<PlainTextLayer>());
+  layers.push_back(std::make_unique<TokensLayer>("", standalone.create_view<PlainTextView>({})));
+  CHECK_THROWS_WITH_AS(doc.add_layers(std::move(layers)), doctest::Contains("referencing a layer not in the document"), LinPipeError);
+  CHECK(doc.layers().size() == 3);
+}
+
 TEST_CASE("Document::get_layer") {
   Document doc;
   CHECK_THROWS_WITH_AS(doc.get_layer(), doctest::Contains("No layer"), LinPipeError);

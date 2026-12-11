@@ -17,11 +17,13 @@ bool TokenSpansView::matches_selector(const Selector& selector) const {
   return View::matches_selector(selector);
 }
 
-std::unique_ptr<Layer> TokenSpansView::to_layer() const {
-  auto spans = std::make_unique<TokenSpansLayer>(layer().name, recreate(tokens_view()));
+std::vector<std::unique_ptr<Layer>> TokenSpansView::to_layer() const {
+  std::vector<std::unique_ptr<Layer>> layers;
+  auto spans = std::make_unique<TokenSpansLayer>(std::string_view{}, recreate(tokens_view(), layers));
   // The spans are copied in order, so identical spans keep their relative order.
   for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_spans()); i++) spans->add_span(span(i));
-  return with_layer_metadata(std::move(spans));
+  add_with_layer_metadata(std::move(spans), layers);
+  return layers;
 }
 
 } // namespace linpipe

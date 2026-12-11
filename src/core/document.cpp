@@ -14,6 +14,15 @@
 
 namespace linpipe {
 
+const Layer& Document::add_layers(std::vector<std::unique_ptr<Layer>> layers) {
+  if (layers.empty())
+    throw LinPipeError("Cannot add an empty list of layers to a document");
+
+  for (auto& layer : layers)
+    append_layer(std::move(layer));
+  return *layers_.back();
+}
+
 const Layer& Document::append_layer(std::unique_ptr<Layer> layer) {
   if (!layer)
     throw LinPipeError("Cannot add a null layer to a document");

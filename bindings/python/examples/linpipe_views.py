@@ -61,13 +61,15 @@ print("Span labels:", [entities_view.label(i) for i in range(entities_view.num_s
 print("Span labels view matches 'tagset=conll':", entities_view.matches("tagset=conll"),
       "and 'tagset=':", entities_view.matches("tagset="))
 
-# A view can be turned to a new standalone layer, which refers to the same layers as the view.
-copy = ner_view.to_layer()
+# A view can be turned to new standalone layers, which refer to the same layers as the view;
+# the last one provides the view, the earlier ones (if any) the views it refers to.
+layers = ner_view.to_layer()
+copy = layers[-1]
 assert isinstance(copy, linpipe.LabeledTokensLayer)
-print("Layer created from a view has class", type(copy).__name__, "and name", copy.name,
+print("Layers created from a view:", len(layers), "the last one has class", type(copy).__name__, "and name", copy.name,
       "and its labels are", [copy.label(i) for i in range(copy.num_tokens())])
 copy.name = "ner_copy"
-document.add_layer(copy)
+document.add_layers(layers)
 print("Document layers:", [layer.name for layer in document.layers()])
 
 try:
