@@ -117,6 +117,10 @@ class Ref {
   T* ptr_ = nullptr;
 };
 
+// Ref(ptr) deduces the type of the reference from the pointer.
+template<typename T>
+Ref(T*) -> Ref<T>;
+
 template<typename T, typename U>
 bool operator==(const Ref<T>& a, const Ref<U>& b) noexcept {
   return a.get() == b.get();
