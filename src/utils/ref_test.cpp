@@ -50,6 +50,7 @@ static_assert(!std::is_constructible_v<Ref<Shape>, Ref<const Shape>>);
 TEST_CASE("Ref") {
   SUBCASE("deletes the object with the last reference") {
     auto circle = make_ref<Circle>(3);
+    CHECK(Shape::live_objects() == 1);
     CHECK(Shape::shapes == 1);
     CHECK(Circle::circles == 1);
     CHECK(circle->radius == 3);
@@ -61,6 +62,7 @@ TEST_CASE("Ref") {
     CHECK(Circle::circles == 1);
 
     copy = nullptr;
+    CHECK(Shape::live_objects() == 0);
     CHECK(Shape::shapes == 0);
     CHECK(Circle::circles == 0);
   }
@@ -80,6 +82,7 @@ TEST_CASE("Ref") {
 
     shape = make_ref<Shape>("square");
     CHECK(shape != moved);
+    CHECK(Shape::live_objects() == 2);
     CHECK(Shape::shapes == 2);
   }
 
@@ -104,6 +107,7 @@ TEST_CASE("Ref") {
     CHECK(Shape::shapes == 1);
   }
 
+  CHECK(Shape::live_objects() == 0);
   CHECK(Shape::shapes == 0);
   CHECK(Circle::circles == 0);
 }
