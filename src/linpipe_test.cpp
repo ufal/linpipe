@@ -10,6 +10,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <lib/doctest/doctest.h>
 
+#include "core/corpus.h"
 #include "core/document.h"
 #include "core/layer.h"
 #include "core/view.h"
@@ -22,10 +23,12 @@ int main(int argc, char* argv[]) {
 
   int result = doctest::Context(argc, argv).run();
 
-  // All documents, layers, and views must have been freed.
-  auto documents = linpipe::Document::live_objects(), layers = linpipe::Layer::live_objects(), views = linpipe::View::live_objects();
-  if (documents || layers || views) {
-    std::cerr << "The tests leaked " << documents << " documents, " << layers << " layers, and " << views << " views" << std::endl;
+  // All corpora, documents, layers, and views must have been freed.
+  auto corpora = linpipe::Corpus::live_objects(), documents = linpipe::Document::live_objects();
+  auto layers = linpipe::Layer::live_objects(), views = linpipe::View::live_objects();
+  if (corpora || documents || layers || views) {
+    std::cerr << "The tests leaked " << corpora << " corpora, " << documents << " documents, "
+              << layers << " layers, and " << views << " views" << std::endl;
     if (!result) result = 1;
   }
 
