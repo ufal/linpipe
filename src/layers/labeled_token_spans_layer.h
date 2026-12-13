@@ -40,7 +40,7 @@ class LabeledTokenSpansLayer : public TypedLayer<LabeledTokenSpansLayer> {
   std::string to_html() const override;
 
  protected:
-  explicit LabeledTokenSpansLayer(std::string_view name = {}, Ref<TokenSpansView> token_spans_view = nullptr,
+  explicit LabeledTokenSpansLayer(std::string_view name = {}, Ref<const TokenSpansView> token_spans_view = nullptr,
                                   std::string_view tagset = {})
       : TypedLayer(name.empty() ? TYPE : name), token_spans_view_(std::move(token_spans_view)), tagset_(tagset) {}
 
@@ -56,7 +56,7 @@ class LabeledTokenSpansLayer : public TypedLayer<LabeledTokenSpansLayer> {
   size_t label_index(ptrdiff_t index) const;
   void append_label(std::string_view label);
 
-  Ref<TokenSpansView> token_spans_view_;
+  Ref<const TokenSpansView> token_spans_view_;
   std::string tagset_;
   // The labels are concatenated in labels_, and label_ends_ contains the end of every added label in labels_.
   // The label_ends_ can be shorter than num_spans(), with the remaining labels empty. All added labels,

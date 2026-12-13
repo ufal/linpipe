@@ -43,7 +43,7 @@ std::string PlainTextLayer::to_html() const {
 std::span<const ViewProvider> PlainTextLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(PlainTextView::TYPE)}},
-     [](const Layer& layer, std::span<const Selector> /*selectors*/) -> Ref<View> {
+     [](const Layer& layer, std::span<const Selector> /*selectors*/) -> Ref<const View> {
        return make_ref<PlainTextLayerView>(static_cast<const PlainTextLayer&>(layer),
                                            std::vector<Selector>{{"type", std::string(PlainTextView::TYPE)}});
      }},

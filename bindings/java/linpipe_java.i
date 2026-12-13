@@ -39,11 +39,11 @@ static jbyteArray linpipe_java_utf8_out(JNIEnv* jenv, std::string_view output) {
 // for the name of the most-derived listed class, whose proxy is constructed via
 // reflection. Every proxy owns a reference to its object (see linpipe.i).
 %define LINPIPE_REF_COUNTED_TYPEMAPS(Type)
-%typemap(jni) Ref<Type> "jlong"
-%typemap(jtype) Ref<Type> "long"
-%typemap(jstype) Ref<Type> "Type"
-%typemap(out) Type*, Type&, const Type*, const Type&, Ref<Type> %{ *(Type**)&$result = linpipe_ref_output($1, $owner); %}
-%typemap(javaout) Type*, Type&, const Type*, const Type&, Ref<Type> {
+%typemap(jni) Ref<Type>, Ref<const Type> "jlong"
+%typemap(jtype) Ref<Type>, Ref<const Type> "long"
+%typemap(jstype) Ref<Type>, Ref<const Type> "Type"
+%typemap(out) Type*, Type&, const Type*, const Type&, Ref<Type>, Ref<const Type> %{ *(Type**)&$result = linpipe_ref_output($1, $owner); %}
+%typemap(javaout) Type*, Type&, const Type*, const Type&, Ref<Type>, Ref<const Type> {
     long cPtr = $jnicall;
     return (cPtr == 0) ? null : new Type(cPtr, true);
   }
@@ -51,7 +51,7 @@ static jbyteArray linpipe_java_utf8_out(JNIEnv* jenv, std::string_view output) {
 %define LINPIPE_REF_COUNTED_FACTORY(Base, Types...)
 %javamethodmodifiers Base::swig_factory_class_name "protected";
 LINPIPE_FACTORY_CLASS_NAME(Base, Types)
-%typemap(javaout) Base*, Base&, const Base*, const Base&, Ref<Base> {
+%typemap(javaout) Base*, Base&, const Base*, const Base&, Ref<Base>, Ref<const Base> {
     return Base.swig_factory_wrap($jnicall);
   }
 %typemap(javacode) Base %{

@@ -25,7 +25,7 @@ class View;
 // errors. The created views must be views of the given layer, with canonical selectors re-creating an equivalent view.
 struct ViewProvider {
   std::vector<Selector> selectors;
-  Ref<View> (*create)(const Layer& layer, std::span<const Selector> selectors);
+  Ref<const View> (*create)(const Layer& layer, std::span<const Selector> selectors);
 };
 
 // A layer is reference-counted; all layer types have protected constructors, so they are created by make_ref.
@@ -47,9 +47,9 @@ class Layer : public RefCounted<Layer> {
   // The provided views, from the most preferred one.
   virtual std::span<const ViewProvider> views() const = 0;
   // The first successfully created provided view matching all the selectors; if there is none, throws or returns nullptr.
-  Ref<View> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
+  Ref<const View> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
   template<std::derived_from<View> T>
-  Ref<T> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
+  Ref<const T> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
 
   virtual std::string_view type() const = 0;
 
@@ -80,7 +80,7 @@ class Layer : public RefCounted<Layer> {
   template<std::derived_from<Layer> T>
   static const T* reference_from_json(const Json& json, std::string_view key, const Document* document);
   template<std::derived_from<View> T>
-  static Ref<T> reference_from_json(const Json& json, std::string_view key, const Document* document);
+  static Ref<const T> reference_from_json(const Json& json, std::string_view key, const Document* document);
   static void reference_to_json(Json& json, std::string_view key, const Layer* layer);
   static void reference_to_json(Json& json, std::string_view key, const View* view);
 
@@ -105,21 +105,21 @@ const T* Layer::reference_from_json(const Json& json, std::string_view key, cons
 }
 
 template<std::derived_from<View> T>
-Ref<T> Layer::reference_from_json(const Json& json, std::string_view key, const Document* document) {
+Ref<const T> Layer::reference_from_json(const Json& json, std::string_view key, const Document* document) {
   auto [layer, selectors] = find_view_reference(json, key, document);
   if (!layer) return nullptr;
   return layer->create_view<T>(selectors);
 }
 
 template<std::derived_from<View> T>
-Ref<T> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
+Ref<const T> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
   auto view = create_view(selectors, throw_on_error);
   if (!view) return nullptr;
-  if (!dynamic_cast<T*>(view.get())) {
+  if (!dynamic_cast<const T*>(view.get())) {
     if (!throw_on_error) return nullptr;
     throw LinPipeError("The view of layer '{}:name={}' matching the selectors '{}' is not a '{}' view", type(), name, selectors, T::TYPE);
   }
-  return static_ref_cast<T>(std::move(view));
+  return static_ref_cast<const T>(std::move(view));
 }
 
 template<typename T, typename Base = Layer>

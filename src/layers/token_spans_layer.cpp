@@ -106,7 +106,7 @@ bool TokenSpansLayer::matches_selector(const Selector& selector) const {
 std::span<const ViewProvider> TokenSpansLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(TokenSpansView::TYPE)}, {"ref", "*"}},
-     [](const Layer& layer, std::span<const Selector> selectors) -> Ref<View> {
+     [](const Layer& layer, std::span<const Selector> selectors) -> Ref<const View> {
        const auto& token_spans = static_cast<const TokenSpansLayer&>(layer);
        // A layer without the required tokens view (only an empty one from Layer::create) provides no view; otherwise,
        // the view is provided only if it matches all the selectors, including the "ref" ones (see TokenSpansView::matches_selector).

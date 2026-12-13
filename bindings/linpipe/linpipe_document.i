@@ -117,7 +117,7 @@ class Document {
 
      Raises:
        LinPipeError: if no layer provides a matching view, or if the selectors are invalid.*/
-    Ref<View> create_view(LINPIPE_STRING_VIEW selectors) const { return $self->create_view(parse_selectors(selectors)); }
+    Ref<const View> create_view(LINPIPE_STRING_VIEW selectors) const { return $self->create_view(parse_selectors(selectors)); }
   }
 
   %extend {

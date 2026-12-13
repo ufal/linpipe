@@ -44,10 +44,10 @@ class Document : public RefCounted<Document> {
   // The first view matching the view selectors, created from the latest layer matching the layer selectors and
   // providing such a view; the selectors with a key starting with "layer_" are layer selectors (without
   // the prefix), the others are view selectors. If there is no such view, throws or returns nullptr.
-  Ref<View> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
+  Ref<const View> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
   // The same, additionally checking that the created view is a T.
   template<std::derived_from<View> T>
-  Ref<T> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
+  Ref<const T> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
 
   // The metadata must be a JSON object; a missing key in get_metadata_key throws.
   Json& metadata() { return metadata_; }
@@ -83,14 +83,14 @@ const T* Document::get_layer(std::span<const Selector> selectors, bool throw_on_
 }
 
 template<std::derived_from<View> T>
-Ref<T> Document::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
+Ref<const T> Document::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
   auto view = create_view(selectors, throw_on_error);
   if (!view) return nullptr;
-  if (!dynamic_cast<T*>(view.get())) {
+  if (!dynamic_cast<const T*>(view.get())) {
     if (!throw_on_error) return nullptr;
     throw LinPipeError("The view of the document matching the selectors '{}' is not a '{}' view", selectors, T::TYPE);
   }
-  return static_ref_cast<T>(std::move(view));
+  return static_ref_cast<const T>(std::move(view));
 }
 
 } // namespace linpipe

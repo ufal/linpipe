@@ -57,7 +57,7 @@ TEST_CASE("PlainTextLayer Layer::create_view") {
   for (auto selectors : {std::vector<Selector>{}, std::vector<Selector>{{"type", "plain_text"}}, std::vector<Selector>{{"", "plain_text"}}}) {
     auto view = layer->create_view(selectors);
     CHECK(view->type() == "plain_text");
-    CHECK(dynamic_cast<PlainTextView&>(*view).text() == "hello world");
+    CHECK(dynamic_cast<const PlainTextView&>(*view).text() == "hello world");
     CHECK(&view->layer() == layer.get());
     CHECK(view->references() == std::vector<const Layer*>{layer.get()});
     CHECK(fmt::to_string(view->selectors()) == "type=plain_text");
@@ -72,7 +72,7 @@ TEST_CASE("PlainTextLayer Layer::create_view") {
   CHECK_THROWS_AS(layer->create_view(std::vector<Selector>{{"", "other"}}), LinPipeError);
   CHECK_THROWS_AS(layer->create_view(std::vector<Selector>{{"type", "plain_text"}, {"name", "text"}}), LinPipeError);
 
-  Ref<PlainTextView> view = layer->create_view<PlainTextView>({});
+  Ref<const PlainTextView> view = layer->create_view<PlainTextView>({});
   CHECK(view->text() == "hello world");
   CHECK(layer->create_view<View>({})->type() == "plain_text");
   CHECK_THROWS_AS(layer->create_view<TokensView>({}), LinPipeError);

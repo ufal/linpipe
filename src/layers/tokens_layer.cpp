@@ -164,7 +164,7 @@ void TokensLayer::append_stored_token(std::string_view token) {
 std::span<const ViewProvider> TokensLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(TokensView::TYPE)}, {"ref", "*"}},
-     [](const Layer& layer, std::span<const Selector> selectors) -> Ref<View> {
+     [](const Layer& layer, std::span<const Selector> selectors) -> Ref<const View> {
        // The view is provided only if it matches all the selectors, including the "ref" ones (see TokensView::matches_selector).
        auto view = make_ref<TokensLayerView>(static_cast<const TokensLayer&>(layer),
                                              std::vector<Selector>{{"type", std::string(TokensView::TYPE)}});
