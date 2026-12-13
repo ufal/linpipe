@@ -41,7 +41,6 @@ Most vectors of references are independent, like the one returned by
 [Layer.references][linpipe.Layer.references]. However, a vector can also be the vector stored in
 another object, like the [layers of a document][linpipe.Document.layers] or the
 [documents of a corpus][linpipe.Corpus.documents]. Such a vector reflects the changes of that
-object, which must be kept alive as long as the vector is used; otherwise, the program may crash.
-It can also be read-only, like the layers of a document, which must be added and removed using
+object, and it keeps the object alive. It can also be read-only, like the layers of a document, which must be added and removed using
 [Document.add_layer][linpipe.Document.add_layer] and [Document.del_layer][linpipe.Document.del_layer];
 modifying it raises a [LinPipeError][linpipe.LinPipeError].

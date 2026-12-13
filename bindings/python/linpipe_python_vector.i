@@ -230,15 +230,15 @@ Raises:
 }
 %enddef
 
-%define LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Doc)
+%define LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Owner, Doc)
 %traits_swigtype(Type);
 %fragment(SWIG_Traits_frag(Type));
-%_linpipe_python_vector(RefVectorHandle<Type>, RefVectorHandle, Name, Type, Type, Doc)
-%feature("docstring") RefVectorHandle<Type>::RefVectorHandle %{Create a new Name, optionally containing references to the given objects.
+%_linpipe_python_vector(%arg(RefVectorHandle<Type, Owner>), RefVectorHandle, Name, Type, Type, Doc)
+%feature("docstring") RefVectorHandle<Type, Owner>::RefVectorHandle %{Create a new Name, optionally containing references to the given objects.
 
 Args:
   values: the objects to reference.%}
-%feature("docstring") RefVectorHandle<Type>::__setitem__ %{Replace the element at the given index by a reference to the given object.
+%feature("docstring") RefVectorHandle<Type, Owner>::__setitem__ %{Replace the element at the given index by a reference to the given object.
 
 Negative indices count from the end.
 
@@ -249,7 +249,7 @@ Args:
 Raises:
   IndexError: if the index is out of range.
   LinPipeError: if the vector is read-only.%}
-%feature("docstring") RefVectorHandle<Type>::__delitem__ %{Remove the element at the given index.
+%feature("docstring") RefVectorHandle<Type, Owner>::__delitem__ %{Remove the element at the given index.
 
 Negative indices count from the end.
 
@@ -259,11 +259,11 @@ Args:
 Raises:
   IndexError: if the index is out of range.
   LinPipeError: if the vector is read-only.%}
-%feature("docstring") RefVectorHandle<Type>::clear %{Remove all elements.
+%feature("docstring") RefVectorHandle<Type, Owner>::clear %{Remove all elements.
 
 Raises:
   LinPipeError: if the vector is read-only.%}
-%feature("docstring") RefVectorHandle<Type>::erase %{Remove the element at the given index.
+%feature("docstring") RefVectorHandle<Type, Owner>::erase %{Remove the element at the given index.
 
 Negative indices count from the end.
 
@@ -273,7 +273,7 @@ Args:
 Raises:
   IndexError: if the index is out of range.
   LinPipeError: if the vector is read-only.%}
-%feature("docstring") RefVectorHandle<Type>::insert %{Insert a reference to the given object before the element at the given index.
+%feature("docstring") RefVectorHandle<Type, Owner>::insert %{Insert a reference to the given object before the element at the given index.
 
 Negative indices count from the end; the index may also be equal to the number
 of elements, which appends the reference.
@@ -285,19 +285,19 @@ Args:
 Raises:
   IndexError: if the index is out of range.
   LinPipeError: if the vector is read-only.%}
-%feature("docstring") RefVectorHandle<Type>::pop_back %{Remove the last element.
+%feature("docstring") RefVectorHandle<Type, Owner>::pop_back %{Remove the last element.
 
 Raises:
   IndexError: if there are no elements.
   LinPipeError: if the vector is read-only.%}
-%feature("docstring") RefVectorHandle<Type>::push_back %{Append a reference to the given object.
+%feature("docstring") RefVectorHandle<Type, Owner>::push_back %{Append a reference to the given object.
 
 Args:
   value: the object to reference.
 
 Raises:
   LinPipeError: if the vector is read-only.%}
-%feature("docstring") RefVectorHandle<Type>::set %{Replace the element at the given index by a reference to the given object.
+%feature("docstring") RefVectorHandle<Type, Owner>::set %{Replace the element at the given index by a reference to the given object.
 
 Negative indices count from the end.
 
@@ -308,13 +308,13 @@ Args:
 Raises:
   IndexError: if the index is out of range.
   LinPipeError: if the vector is read-only.%}
-%extend RefVectorHandle<Type> {
+%extend RefVectorHandle<Type, Owner> {
   RefVectorHandle(PyObject* values = nullptr) {
     LinPipePythonItems items(values);
     std::vector<Ref<Type>> elements;
     for (PyObject* item : items.items())
       elements.emplace_back(static_cast<Type*>(linpipe_vector_element(item, swig::type_info<Type>(), #Name, #Type)));
-    return new RefVectorHandle<Type>(std::move(elements));
+    return new RefVectorHandle<Type, Owner>(std::move(elements));
   }
   size_t __len__() const { return $self->elements().size(); }
   void __delitem__(long long index) {
