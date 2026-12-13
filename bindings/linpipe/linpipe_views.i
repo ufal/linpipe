@@ -93,8 +93,8 @@ class View {
      Create a new layer providing an equivalent view.
 
      The new layer has the name, model, license, and timestamp of [linpipe.View.layer][].
-     It is a shallow copy: the views it refers to (e.g., [linpipe.TokensView.plain_text_view][])
-     are re-created from the same layers, which are not copied but kept alive by the new layer.
+     It is a shallow copy: it shares the views this view refers to (e.g.,
+     [linpipe.TokensView.plain_text_view][]), and their layers are not copied.
 
      Returns:
        a new standalone layer, whose views are equivalent to this view.*/

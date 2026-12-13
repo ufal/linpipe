@@ -38,7 +38,7 @@ class View : public RefCounted<View> {
   bool matches(std::span<const Selector> selectors) const;
 
   // A new layer providing an equivalent view, with the name, model, license, and timestamp of layer(); it is
-  // a shallow copy, so the views it refers to are re-created from the same layers, which it keeps alive.
+  // a shallow copy, so it shares the views it refers to, which keep their layers alive.
   virtual Ref<Layer> to_layer() const = 0;
 
  protected:
@@ -48,9 +48,7 @@ class View : public RefCounted<View> {
   // override it to match additional selectors, but every view must still match its canonical selectors.
   virtual bool matches_selector(const Selector& selector) const;
 
-  // Helpers for to_layer: re-create an equivalent view of the same layer, and copy the metadata of layer() to a layer.
-  template<std::derived_from<View> T>
-  static Ref<const T> recreate(const T& view) { return view.layer().template create_view<T>(view.selectors()); }
+  // A helper for to_layer, copying the metadata of layer() to a layer.
   Ref<Layer> with_layer_metadata(Ref<Layer> target) const;
 
  private:
