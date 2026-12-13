@@ -56,7 +56,7 @@ class RefVectorHandle {
   explicit RefVectorHandle(std::vector<Ref<T>> owned) : owned_(std::move(owned)) {}
   static RefVectorHandle borrow(const Owner& owner, const std::vector<Ref<T>>& vector, bool read_only) {
     RefVectorHandle handle;
-    handle.owner_ = Ref<const Owner>(&owner);
+    handle.owner_ = Ref(&owner);
     handle.vector_ = const_cast<std::vector<Ref<T>>*>(&vector);
     handle.read_only_ = read_only;
     return handle;
@@ -166,17 +166,17 @@ LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Owner, Doc)
   Type& get(long long index) const { return *$self->elements()[linpipe_vector_index(index, $self->elements().size())]; }
   void insert(long long index, Type& value) {
     auto& elements = $self->mutable_elements();
-    elements.insert(elements.begin() + linpipe_vector_insert_index(index, elements.size()), Ref<Type>(&value));
+    elements.insert(elements.begin() + linpipe_vector_insert_index(index, elements.size()), Ref(&value));
   }
   void pop_back() {
     auto& elements = $self->mutable_elements();
     linpipe_vector_nonempty(elements.size());
     elements.pop_back();
   }
-  void push_back(Type& value) { $self->mutable_elements().push_back(Ref<Type>(&value)); }
+  void push_back(Type& value) { $self->mutable_elements().push_back(Ref(&value)); }
   void set(long long index, Type& value) {
     auto& elements = $self->mutable_elements();
-    elements[linpipe_vector_index(index, elements.size())] = Ref<Type>(&value);
+    elements[linpipe_vector_index(index, elements.size())] = Ref(&value);
   }
 }
 %template(Name) RefVectorHandle<Type, Owner>;

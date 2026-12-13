@@ -279,7 +279,7 @@ class TokensLayer : public Layer {
          a view of a layer of the same document, which the layer keeps alive.
          It can be set only in the constructor.*/
     TokensLayer(LINPIPE_STRING_VIEW name = "", const PlainTextView* plain_text_view = nullptr) {
-      return make_ref<TokensLayer>(name, Ref<const PlainTextView>(plain_text_view)).release();
+      return make_ref<TokensLayer>(name, Ref(plain_text_view)).release();
     }
   }
 
@@ -393,7 +393,7 @@ class LabeledTokensLayer : public Layer {
        LinPipeError: if the span encoding is not supported.*/
     LabeledTokensLayer(LINPIPE_STRING_VIEW name, const TokensView& tokens_view, LINPIPE_STRING_VIEW tagset = "",
                        LINPIPE_STRING_VIEW span_encoding = "NONE") {
-      return make_ref<LabeledTokensLayer>(name, Ref<const TokensView>(&tokens_view), tagset,
+      return make_ref<LabeledTokensLayer>(name, Ref(&tokens_view), tagset,
                                           SpanEncoding::from_name(span_encoding)).release();
     }
   }
@@ -496,7 +496,7 @@ class TokenSpansLayer : public Layer {
        tokens_view: the tokens view the spans belong to; it must be a view of
          a layer of the same document, which the layer keeps alive.*/
     TokenSpansLayer(LINPIPE_STRING_VIEW name, const TokensView& tokens_view) {
-      return make_ref<TokenSpansLayer>(name, Ref<const TokensView>(&tokens_view)).release();
+      return make_ref<TokenSpansLayer>(name, Ref(&tokens_view)).release();
     }
   }
 
@@ -586,7 +586,7 @@ class LabeledTokenSpansLayer : public Layer {
          a view of a layer of the same document, which the layer keeps alive.
        tagset: the tagset of the labels, empty when unknown.*/
     LabeledTokenSpansLayer(LINPIPE_STRING_VIEW name, const TokenSpansView& token_spans_view, LINPIPE_STRING_VIEW tagset = "") {
-      return make_ref<LabeledTokenSpansLayer>(name, Ref<const TokenSpansView>(&token_spans_view), tagset).release();
+      return make_ref<LabeledTokenSpansLayer>(name, Ref(&token_spans_view), tagset).release();
     }
   }
 

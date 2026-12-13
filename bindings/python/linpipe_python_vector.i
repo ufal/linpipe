@@ -331,7 +331,7 @@ Raises:
   }
   void __setitem__(long long index, Type& value) {
     auto& elements = $self->mutable_elements();
-    elements[linpipe_vector_index(index, elements.size())] = Ref<Type>(&value);
+    elements[linpipe_vector_index(index, elements.size())] = Ref(&value);
   }
 }
 %enddef

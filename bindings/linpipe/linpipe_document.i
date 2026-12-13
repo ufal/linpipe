@@ -46,7 +46,7 @@ class Document {
      Raises:
        LinPipeError: if the layer is already in a document, or if it references
          a layer not in the document.*/
-    const Layer& add_layer(Layer& layer) { return $self->add_layer(Ref<Layer>(&layer)); }
+    const Layer& add_layer(Layer& layer) { return $self->add_layer(Ref(&layer)); }
   }
 
   LINPIPE_PYI_SIGNATURE(Document.get_layer(selectors: "str"=""))
