@@ -8,7 +8,6 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 %{
-#include "core/corpus.h"
 #include "core/document.h"
 #include "core/selector.h"
 #include "lib/json/json.h"
@@ -214,16 +213,4 @@ class Document {
    Returns:
      whether the metadata contained the key.*/
   bool del_metadata_key(LINPIPE_STRING_VIEW key);
-};
-
-/**
- A corpus, i.e., a sequence of documents.*/
-class Corpus {
- public:
-  /// Create an empty corpus.
-  Corpus();
-
-  %immutable documents;
-  /// The documents of the corpus.
-  std::vector<std::unique_ptr<Document>> documents;
 };
