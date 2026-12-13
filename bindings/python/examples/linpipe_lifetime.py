@@ -56,8 +56,8 @@ except linpipe.LinPipeError as error:
 
 # A corpus keeps its documents alive.
 corpus = linpipe.Corpus()
-corpus.documents.push_back(document)
-print("Corpus documents:", len(corpus.documents), "the first is our document:", corpus.documents[0] == document)
+corpus.documents().push_back(document)
+print("Corpus documents:", len(corpus.documents()), "the first is our document:", corpus.documents()[0] == document)
 print("Live objects:", live_objects())
 
 # The layers of a document keep the document alive, and a view keeps its layer

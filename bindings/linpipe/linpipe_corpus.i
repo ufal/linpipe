@@ -11,13 +11,6 @@
 #include "core/corpus.h"
 %}
 
-%{
-static RefVectorHandle<Document, Corpus>* Corpus_documents_get(Corpus* corpus) {
-  return new RefVectorHandle<Document, Corpus>(RefVectorHandle<Document, Corpus>::borrow(*corpus, corpus->documents, false));
-}
-%}
-%newobject Corpus::documents;
-
 /**
  A corpus, i.e., a sequence of documents, which it keeps alive.*/
 class Corpus {
@@ -26,12 +19,14 @@ class Corpus {
     /// Create an empty corpus.
     Corpus() { return make_ref<Corpus>().release(); }
 
-    %immutable documents;
     /**
-     The documents of the corpus.
+     Return the documents of the corpus.
 
-     It is the vector of the corpus itself, so it reflects later changes of the
-     corpus and its changes modify the corpus.*/
-    RefVectorHandle<Document, Corpus> documents;
+     The returned vector is the vector of the corpus itself, so it reflects later
+     changes of the corpus and its changes modify the corpus.
+
+     Returns:
+       the vector of the documents of the corpus.*/
+    RefVectorHandle<Document, Corpus> documents() { return RefVectorHandle<Document, Corpus>::borrow(*$self, $self->documents, false); }
   }
 };

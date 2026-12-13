@@ -39,10 +39,10 @@ document.set_metadata_json('{"source": "example"}')
 print("Has title after replacing metadata:", document.has_metadata_key("title"))
 
 corpus = linpipe.Corpus()
-corpus.documents.push_back(document)
-print("Corpus documents:", len(corpus.documents), "with layers:", len(corpus.documents[0].layers()))
+corpus.documents().push_back(document)
+print("Corpus documents:", len(corpus.documents()), "with layers:", len(corpus.documents()[0].layers()))
 
 try:
-    corpus.documents[0].get_layer("unknown_type")
+    corpus.documents()[0].get_layer("unknown_type")
 except linpipe.LinPipeError as error:
     print("Caught LinPipeError:", error)

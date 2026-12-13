@@ -15,11 +15,6 @@
 /**
  A half-open range [start, end) of indices.*/
 struct Range {
-  /// The start of the range.
-  size_t start;
-  /// The end of the range, which is not included in the range.
-  size_t end;
-
   LINPIPE_PYI_SIGNATURE(Range.__init__(start: "int"=0, end: "int"=0))
   %extend {
     /**
@@ -29,6 +24,34 @@ struct Range {
        start: the start of the range.
        end: the end of the range, which is not included in the range.*/
     Range(size_t start = 0, size_t end = 0) { return new Range{start, end}; }
+
+    /**
+     Return the start of the range.
+
+     Returns:
+       the start of the range.*/
+    size_t start() const { return $self->start; }
+
+    /**
+     Set the start of the range.
+
+     Args:
+       start: the new start of the range.*/
+    void set_start(size_t start) { $self->start = start; }
+
+    /**
+     Return the end of the range.
+
+     Returns:
+       the end of the range, which is not included in the range.*/
+    size_t end() const { return $self->end; }
+
+    /**
+     Set the end of the range.
+
+     Args:
+       end: the new end of the range, which is not included in the range.*/
+    void set_end(size_t end) { $self->end = end; }
   }
 
   /**

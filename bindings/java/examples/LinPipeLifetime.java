@@ -82,7 +82,7 @@ class LinPipeLifetime {
 
     // A corpus keeps its documents alive.
     Corpus corpus = new Corpus();
-    Documents documents = corpus.getDocuments();
+    Documents documents = corpus.documents();
     documents.push_back(document);
     Document firstDocument = documents.get(0);
     System.out.println("Corpus documents: " + documents.size() + " the first is our document: " + firstDocument.same_as(document));

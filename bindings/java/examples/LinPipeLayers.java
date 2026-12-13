@@ -25,7 +25,7 @@ import java.util.List;
 
 class LinPipeLayers {
   static String format(Range range) {
-    return range == null ? "null" : "[" + range.getStart() + ", " + range.getEnd() + ")";
+    return range == null ? "null" : "[" + range.start() + ", " + range.end() + ")";
   }
 
   public static void main(String[] args) {
