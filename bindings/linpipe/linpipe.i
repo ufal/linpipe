@@ -122,6 +122,16 @@ LINPIPE_FACTORY(View, LabeledTokensView, LabeledTokenSpansView, PlainTextView, T
 LINPIPE_FACTORY(Layer, LabeledTokensLayer, LabeledTokenSpansLayer, PlainTextLayer, TokensLayer, TokenSpansLayer);
 %typemap(pytyping) Layer*, Layer&, const Layer*, const Layer& "Layer";
 
+// All vectors are defined before the classes, whose methods return them.
+%{
+#include "core/corpus.h"
+%}
+class Layer;
+class Document;
+LINPIPE_PTR_VECTOR(LayerReferences, Layer, "A vector of references to layers.");
+LINPIPE_UNIQUE_PTR_VECTOR(Layers, Layer, "A vector of layers.");
+LINPIPE_UNIQUE_PTR_VECTOR(Documents, Document, "A vector of documents.");
+
 %include "linpipe_range.i"
 %typemap(pytyping) Range* token_range "Range | None";
 %typemap(pytyping) const Range* range "Range | None";

@@ -572,5 +572,3 @@ class LabeledTokenSpansLayer : public Layer {
   /// Remove all labels.
   void clear();
 };
-
-LINPIPE_UNIQUE_PTR_VECTOR(Layers, Layer, "A vector of layers.");

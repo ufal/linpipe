@@ -16,10 +16,6 @@
 #include "views/tokens_view.h"
 %}
 
-// Defined before the View and Layer classes, whose references methods return it.
-class Layer;
-LINPIPE_PTR_VECTOR(LayerReferences, Layer, "A vector of references to layers.");
-
 /**
  A base class of all LinPipe views.
 
