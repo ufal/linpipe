@@ -1,0 +1,120 @@
+// This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+//
+// Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+// of Mathematics and Physics, Charles University in Prague, Czech Republic.
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+#pragma once
+
+#include <atomic>
+
+#include "common.h"
+
+namespace linpipe {
+
+template<typename T>
+class Ref;
+
+// A base of the intrusively reference-counted objects of the hierarchy rooted at Root, which must derive from it
+// directly. The objects should have protected constructors, so that they can be created only by make_ref; they
+// are deleted when the last Ref to them is destroyed, and they cannot be copied or moved.
+template<typename Root>
+class RefCounted {
+ public:
+  RefCounted(const RefCounted&) = delete;
+  RefCounted(RefCounted&&) = delete;
+  RefCounted& operator=(const RefCounted&) = delete;
+  RefCounted& operator=(RefCounted&&) = delete;
+  virtual ~RefCounted() = default;
+
+ private:
+  RefCounted() = default;
+  friend Root;
+  template<typename T>
+  friend class Ref;
+
+  void ref_acquire() const noexcept {
+    ref_count_.fetch_add(1, std::memory_order_relaxed);
+  }
+  void ref_release() const noexcept {
+    if (ref_count_.fetch_sub(1, std::memory_order_acq_rel) == 1) delete this;
+  }
+
+  // Every object is born with a single reference, which is adopted by make_ref.
+  mutable std::atomic<size_t> ref_count_ = 1;
+};
+
+// A shared reference to a RefCounted object, which is null when default-constructed or moved from. Because the
+// count is stored in the object itself, a Ref can also be created from a raw pointer to a live object.
+template<typename T>
+class Ref {
+ public:
+  Ref() noexcept = default;
+  Ref(std::nullptr_t) noexcept {}
+  explicit Ref(T* ptr) noexcept : ptr_(ptr) {
+    if (ptr_) ptr_->ref_acquire();
+  }
+  Ref(const Ref& other) noexcept : Ref(other.ptr_) {}
+  Ref(Ref&& other) noexcept : ptr_(std::exchange(other.ptr_, nullptr)) {}
+  template<typename U>
+    requires std::convertible_to<U*, T*>
+  Ref(const Ref<U>& other) noexcept : Ref(other.ptr_) {}
+  template<typename U>
+    requires std::convertible_to<U*, T*>
+  Ref(Ref<U>&& other) noexcept : ptr_(std::exchange(other.ptr_, nullptr)) {}  // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
+  ~Ref() {
+    if (ptr_) ptr_->ref_release();
+  }
+
+  Ref& operator=(const Ref& other) noexcept {
+    if (this != &other) Ref(other).swap(*this);
+    return *this;
+  }
+  Ref& operator=(Ref&& other) noexcept {
+    Ref(std::move(other)).swap(*this);
+    return *this;
+  }
+
+  T* get() const noexcept { return ptr_; }
+  T& operator*() const noexcept { return *ptr_; }
+  T* operator->() const noexcept { return ptr_; }
+  explicit operator bool() const noexcept { return ptr_ != nullptr; }
+
+  void reset() noexcept { Ref().swap(*this); }
+  void swap(Ref& other) noexcept { std::swap(ptr_, other.ptr_); }
+
+ private:
+  template<typename U>
+  friend class Ref;
+  template<typename U, typename... Args>
+  friend Ref<U> make_ref(Args&&... args);
+
+  struct Adopt {};
+  Ref(T* ptr, Adopt /*adopt*/) noexcept : ptr_(ptr) {}
+
+  T* ptr_ = nullptr;
+};
+
+template<typename T, typename U>
+bool operator==(const Ref<T>& a, const Ref<U>& b) noexcept {
+  return a.get() == b.get();
+}
+
+template<typename T>
+bool operator==(const Ref<T>& a, std::nullptr_t) noexcept {
+  return !a;
+}
+
+// Create a new T, whose constructors can be protected, and return the only Ref to it.
+template<typename T, typename... Args>
+Ref<T> make_ref(Args&&... args) {
+  struct Made final : T {
+    explicit Made(Args&&... args) : T(std::forward<Args>(args)...) {}
+  };
+  return Ref<T>(new Made(std::forward<Args>(args)...), typename Ref<T>::Adopt{});
+}
+
+} // namespace linpipe
