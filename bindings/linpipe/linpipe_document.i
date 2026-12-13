@@ -87,14 +87,14 @@ class Document {
     /**
      Return the layers of the document, from the oldest to the latest.
 
-     The returned vector is the read-only vector of the document, which reflects
-     later changes of the document, and the document must outlive it; layers are
-     added using [linpipe.Document.add_layer][] and removed using
+     The returned vector is the read-only vector of the document itself, so it
+     reflects later changes of the document.
+     Layers are added using [linpipe.Document.add_layer][] and removed using
      [linpipe.Document.del_layer][].
 
      Returns:
        the read-only vector of the layers of the document.*/
-    RefVectorHandle<Layer> layers() const { return RefVectorHandle<Layer>::borrow($self->layers(), true); }
+    RefVectorHandle<Layer, Document> layers() const { return RefVectorHandle<Layer, Document>::borrow(*$self, $self->layers(), true); }
 
     /**
      Create a view matching the given selectors from the latest suitable layer.

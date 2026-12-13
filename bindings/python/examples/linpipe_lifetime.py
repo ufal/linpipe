@@ -54,9 +54,14 @@ corpus.documents.push_back(document)
 print("Corpus documents:", len(corpus.documents), "the first is our document:", corpus.documents[0] == document)
 print("Live objects:", live_objects())
 
-# A view keeps its layer alive, which keeps alive the layers it references.
+# The layers of a document keep the document alive, and a view keeps its layer
+# alive, which keeps alive the layers it references.
+layers = document.layers()
 view = document.create_view("tokens")
 del corpus, document, text, added, tokens
+print("Live objects with the document layers and a tokens view:", live_objects())
+print("Layers of the document:", [layer.name for layer in layers])
+del layers
 print("Live objects with only a tokens view:", live_objects())
 print("Tokens of the view:", [view.token(i) for i in range(view.num_tokens())], "of the text:", view.plain_text_view().text())
 

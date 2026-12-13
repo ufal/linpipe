@@ -83,12 +83,19 @@ class LinPipeLifetime {
     documents.delete();
     System.out.println("Live objects: " + liveObjects());
 
-    // A view keeps its layer alive, which keeps alive the layers it references.
+    // The layers of a document keep the document alive, and a view keeps its layer
+    // alive, which keeps alive the layers it references.
+    layers = document.layers();
     TokensView view = (TokensView) document.create_view("tokens");
     corpus.delete();
     document.delete();
     text.delete();
     tokens.delete();
+    System.out.println("Live objects with the document layers and a tokens view: " + liveObjects());
+    Layer last = layers.back();
+    System.out.println("The last layer of the document is " + last.getName());
+    last.delete();
+    layers.delete();
     System.out.println("Live objects with only a tokens view: " + liveObjects());
     PlainTextView viewText = view.plain_text_view();
     System.out.println("The view has " + view.num_tokens() + " tokens of the text: " + viewText.text());

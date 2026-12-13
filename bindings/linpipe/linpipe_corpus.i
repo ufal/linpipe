@@ -12,8 +12,8 @@
 %}
 
 %{
-static RefVectorHandle<Document>* Corpus_documents_get(Corpus* corpus) {
-  return new RefVectorHandle<Document>(RefVectorHandle<Document>::borrow(corpus->documents, false));
+static RefVectorHandle<Document, Corpus>* Corpus_documents_get(Corpus* corpus) {
+  return new RefVectorHandle<Document, Corpus>(RefVectorHandle<Document, Corpus>::borrow(*corpus, corpus->documents, false));
 }
 %}
 %newobject Corpus::documents;
@@ -31,7 +31,7 @@ class Corpus {
      The documents of the corpus.
 
      It is the vector of the corpus itself, so it reflects later changes of the
-     corpus, its changes modify the corpus, and the corpus must outlive it.*/
-    RefVectorHandle<Document> documents;
+     corpus and its changes modify the corpus.*/
+    RefVectorHandle<Document, Corpus> documents;
   }
 };

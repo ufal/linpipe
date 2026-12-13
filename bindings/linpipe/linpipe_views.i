@@ -8,13 +8,14 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 %{
+#include "core/document.h"
 #include "core/view.h"
 
 // The references of a layer or a view, as a new vector of references.
-static RefVectorHandle<Layer> linpipe_layer_references(const std::vector<const Layer*>& references) {
+static RefVectorHandle<Layer, Document> linpipe_layer_references(const std::vector<const Layer*>& references) {
   std::vector<Ref<Layer>> elements;
   for (const Layer* reference : references) elements.emplace_back(const_cast<Layer*>(reference));
-  return RefVectorHandle<Layer>(std::move(elements));
+  return RefVectorHandle<Layer, Document>(std::move(elements));
 }
 #include "views/labeled_token_spans_view.h"
 #include "views/labeled_tokens_view.h"
@@ -54,7 +55,7 @@ class View {
 
      Returns:
        a new vector of the referenced layers.*/
-    RefVectorHandle<Layer> references() const { return linpipe_layer_references($self->references()); }
+    RefVectorHandle<Layer, Document> references() const { return linpipe_layer_references($self->references()); }
   }
 
   %extend {

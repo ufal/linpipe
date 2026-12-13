@@ -216,8 +216,9 @@ LINPIPE_REF_COUNTED(Corpus);
 %}
 class Layer;
 class Document;
-LINPIPE_REF_VECTOR(Layers, Layer, "A vector of references to layers, which keeps the layers alive.");
-LINPIPE_REF_VECTOR(Documents, Document, "A vector of references to documents, which keeps the documents alive.");
+class Corpus;
+LINPIPE_REF_VECTOR(Layers, Layer, Document, "A vector of references to layers, which keeps the layers alive.");
+LINPIPE_REF_VECTOR(Documents, Document, Corpus, "A vector of references to documents, which keeps the documents alive.");
 
 %include "linpipe_range.i"
 %typemap(pytyping) Range* token_range "Range | None";

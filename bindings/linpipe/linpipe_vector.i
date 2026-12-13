@@ -46,24 +46,28 @@ static void linpipe_vector_nonempty(size_t size) {
 }
 
 // The vectors of references are exported using RefVectorHandle, which either
-// owns a vector of references, or borrows a vector of another object, possibly
-// read-only; copies of a borrowed handle borrow the same vector.
-template <class T>
+// owns a vector of references, or borrows a vector stored in a reference-counted
+// owner, possibly read-only, keeping the owner alive; copies of a borrowed handle
+// borrow the same vector.
+template <class T, class Owner>
 class RefVectorHandle {
  public:
   RefVectorHandle() = default;
   explicit RefVectorHandle(std::vector<Ref<T>> owned) : owned_(std::move(owned)) {}
-  static RefVectorHandle borrow(const std::vector<Ref<T>>& vector, bool read_only) {
+  static RefVectorHandle borrow(const Owner& owner, const std::vector<Ref<T>>& vector, bool read_only) {
     RefVectorHandle handle;
+    handle.owner_ = Ref<const Owner>(&owner);
     handle.vector_ = const_cast<std::vector<Ref<T>>*>(&vector);
     handle.read_only_ = read_only;
     return handle;
   }
   RefVectorHandle(const RefVectorHandle& other)
-      : owned_(other.owned_), vector_(other.borrowed() ? other.vector_ : &owned_), read_only_(other.read_only_) {}
+      : owner_(other.owner_), owned_(other.owned_), vector_(other.borrowed() ? other.vector_ : &owned_), read_only_(other.read_only_) {}
   RefVectorHandle(RefVectorHandle&& other) noexcept
-      : owned_(std::move(other.owned_)), vector_(other.borrowed() ? other.vector_ : &owned_), read_only_(other.read_only_) {}
+      : owner_(std::move(other.owner_)), owned_(std::move(other.owned_)), vector_(other.borrowed() ? other.vector_ : &owned_),
+        read_only_(other.read_only_) {}
   RefVectorHandle& operator=(RefVectorHandle other) noexcept {
+    owner_ = std::move(other.owner_);
     owned_ = std::move(other.owned_);
     vector_ = other.borrowed() ? other.vector_ : &owned_;
     read_only_ = other.read_only_;
@@ -79,6 +83,7 @@ class RefVectorHandle {
  private:
   bool borrowed() const { return vector_ != &owned_; }
 
+  Ref<const Owner> owner_;
   std::vector<Ref<T>> owned_;
   std::vector<Ref<T>>* vector_ = &owned_;
   bool read_only_ = false;
@@ -92,7 +97,7 @@ class RefVectorHandle {
 #define LINPIPE_VECTOR_CUSTOMIZE(Name, Type, PyType, Doc)
 #endif
 #ifndef LINPIPE_REF_VECTOR_CUSTOMIZE
-#define LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Doc)
+#define LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Owner, Doc)
 #endif
 
 // LINPIPE_VECTOR(Name, Type, PyType, Doc) exports std::vector<Type> as a class
@@ -124,24 +129,25 @@ LINPIPE_VECTOR_CUSTOMIZE(Name, Type, PyType, Doc)
 %feature("kwargs");
 %enddef
 
-// LINPIPE_REF_VECTOR(Name, Type, Doc) exports RefVectorHandle<Type>, a vector of
-// references to the reference-counted Type, as a class Name documented by Doc,
-// with the same core API as LINPIPE_VECTOR, except for the copy constructor. The
-// methods inserting elements store references to the given objects, and the
-// methods returning elements return references to the stored objects; the
-// objects are kept alive by the vector. A vector borrowed from another object
-// (e.g., the layers of a document) can be read-only, in which case the methods
-// modifying it raise a LinPipeError.
+// LINPIPE_REF_VECTOR(Name, Type, Owner, Doc) exports RefVectorHandle<Type, Owner>,
+// a vector of references to the reference-counted Type, as a class Name documented
+// by Doc, with the same core API as LINPIPE_VECTOR, except for the copy constructor.
+// The methods inserting elements store references to the given objects, and the
+// methods returning elements return references to the stored objects; the objects
+// are kept alive by the vector. A vector can also be the vector stored in an object
+// of the reference-counted type Owner (e.g., the layers of a document), which it then
+// keeps alive; such a vector can be read-only, in which case the methods modifying
+// it raise a LinPipeError.
 %feature("kwargs", "0");
-template <class T> class RefVectorHandle {
+template <class T, class Owner> class RefVectorHandle {
  public:
   RefVectorHandle();
 };
 %feature("kwargs");
-%define LINPIPE_REF_VECTOR(Name, Type, Doc)
+%define LINPIPE_REF_VECTOR(Name, Type, Owner, Doc)
 %feature("kwargs", "0");
-LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Doc)
-%extend RefVectorHandle<Type> {
+LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Owner, Doc)
+%extend RefVectorHandle<Type, Owner> {
   size_t size() const { return $self->elements().size(); }
   bool empty() const { return $self->elements().empty(); }
   void clear() { $self->mutable_elements().clear(); }
@@ -173,6 +179,6 @@ LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Doc)
     elements[linpipe_vector_index(index, elements.size())] = Ref<Type>(&value);
   }
 }
-%template(Name) RefVectorHandle<Type>;
+%template(Name) RefVectorHandle<Type, Owner>;
 %feature("kwargs");
 %enddef

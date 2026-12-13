@@ -120,7 +120,7 @@ class Layer {
 
      Returns:
        a new vector of the referenced layers.*/
-    RefVectorHandle<Layer> references() const { return linpipe_layer_references($self->references()); }
+    RefVectorHandle<Layer, Document> references() const { return linpipe_layer_references($self->references()); }
   }
 
   %extend {
