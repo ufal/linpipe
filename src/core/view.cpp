@@ -25,7 +25,7 @@ bool View::matches_selector(const Selector& selector) const {
   });
 }
 
-std::unique_ptr<Layer> View::with_layer_metadata(std::unique_ptr<Layer> target) const {
+Ref<Layer> View::with_layer_metadata(Ref<Layer> target) const {
   target->name = layer_->name;
   target->model = layer_->model;
   target->license = layer_->license;

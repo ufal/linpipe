@@ -22,12 +22,9 @@ class ReferencingLayer : public TypedLayer<ReferencingLayer> {
  public:
   static constexpr std::string_view TYPE = "referencing";
 
-  explicit ReferencingLayer(std::string_view name = {}, const PlainTextLayer* plain_text = nullptr)
-      : TypedLayer(name), plain_text(plain_text) {}
-
-  static ReferencingLayer load(Json json, const Document* document) {
-    ReferencingLayer layer;
-    layer.from_json(json, document);
+  static Ref<ReferencingLayer> load(Json json, const Document* document) {
+    auto layer = make_ref<ReferencingLayer>();
+    layer->from_json(json, document);
     return layer;
   }
 
@@ -41,6 +38,9 @@ class ReferencingLayer : public TypedLayer<ReferencingLayer> {
   const PlainTextLayer* plain_text;
 
  protected:
+  explicit ReferencingLayer(std::string_view name = {}, const PlainTextLayer* plain_text = nullptr)
+      : TypedLayer(name), plain_text(plain_text) {}
+
   void from_json(Json& json, const Document* document) override {
     Layer::from_json(json, document);
     plain_text = reference_from_json<PlainTextLayer>(json, "plain_text", document);
@@ -50,21 +50,21 @@ class ReferencingLayer : public TypedLayer<ReferencingLayer> {
 } // namespace
 
 TEST_CASE("Layer references to layers") {
-  Document doc;
-  const auto& text = doc.add_layer(std::make_unique<PlainTextLayer>("text"));
-  doc.add_layer(std::make_unique<TokensLayer>("other"));
+  auto doc = make_ref<Document>();
+  const auto& text = doc->add_layer(make_ref<PlainTextLayer>("text"));
+  doc->add_layer(make_ref<TokensLayer>("other"));
 
-  Json json = ReferencingLayer("referencing", &text).to_json();
+  Json json = make_ref<ReferencingLayer>("referencing", &text)->to_json();
   CHECK(json["references"] == Json::parse(R"({"plain_text": "text"})"));
-  CHECK(ReferencingLayer::load(json, &doc).plain_text == &text);
-  CHECK_FALSE(ReferencingLayer().to_json().contains("references"));
-  CHECK(!ReferencingLayer::load(ReferencingLayer().to_json(), nullptr).plain_text);
+  CHECK(ReferencingLayer::load(json, doc.get())->plain_text == &text);
+  CHECK_FALSE(make_ref<ReferencingLayer>()->to_json().contains("references"));
+  CHECK(!ReferencingLayer::load(make_ref<ReferencingLayer>()->to_json(), nullptr)->plain_text);
 
   CHECK_THROWS_WITH_AS(ReferencingLayer::load(json, nullptr), doctest::Contains("without a document"), LinPipeError);
   json["references"]["plain_text"] = "unknown";
-  CHECK_THROWS_WITH_AS(ReferencingLayer::load(json, &doc), doctest::Contains("No layer named 'unknown'"), LinPipeError);
+  CHECK_THROWS_WITH_AS(ReferencingLayer::load(json, doc.get()), doctest::Contains("No layer named 'unknown'"), LinPipeError);
   json["references"]["plain_text"] = "other";
-  CHECK_THROWS_WITH_AS(ReferencingLayer::load(json, &doc), doctest::Contains("is not a 'plain_text' layer"), LinPipeError);
+  CHECK_THROWS_WITH_AS(ReferencingLayer::load(json, doc.get()), doctest::Contains("is not a 'plain_text' layer"), LinPipeError);
 }
 
 } // namespace linpipe

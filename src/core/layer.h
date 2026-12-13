@@ -11,6 +11,7 @@
 
 #include "common.h"
 #include "core/selector.h"
+#include "utils/ref.h"
 
 namespace linpipe {
 
@@ -19,15 +20,16 @@ class Layer;
 class View;
 
 // A view provider offers selectors, where a value "*" accepts any value of the given key (and also its absence).
-// The create method receives all the view selectors and the document (which may be nullptr), so it can interpret
-// the accepted values; it returns nullptr if the view cannot be created, and throws only on real errors.
-// The created views must be views of the given layer, with canonical selectors re-creating an equivalent view.
+// The create method receives all the view selectors, so it can interpret the accepted values, and can use
+// the document of the layer, if any; it returns nullptr if the view cannot be created, and throws only on real
+// errors. The created views must be views of the given layer, with canonical selectors re-creating an equivalent view.
 struct ViewProvider {
   std::vector<Selector> selectors;
-  std::unique_ptr<View> (*create)(const Layer& layer, std::span<const Selector> selectors, const Document* document);
+  std::unique_ptr<View> (*create)(const Layer& layer, std::span<const Selector> selectors);
 };
 
-class Layer {
+// A layer is reference-counted; all layer types have protected constructors, so they are created by make_ref.
+class Layer : public RefCounted<Layer> {
  public:
   static constexpr std::string_view TYPE = "layer";
 
@@ -35,20 +37,19 @@ class Layer {
 
   // Create an empty layer of the given type. Implemented in layer_factory.cpp, which is
   // the only place where all layer types are listed.
-  static std::unique_ptr<Layer> create(std::string_view type, std::string_view name = {});
+  static Ref<Layer> create(std::string_view type, std::string_view name = {});
   // The references to other layers are resolved using the document, which is required only when there are any.
-  static std::unique_ptr<Layer> create_from_json(Json& json, const Document* document = nullptr);
+  static Ref<Layer> create_from_json(Json& json, const Document* document = nullptr);
 
-  // Move this layer to a newly allocated layer of the same type, resetting
-  // this layer to the state of a newly constructed layer of its type.
-  virtual std::unique_ptr<Layer> move_to_unique() = 0;
+  // The document the layer has been added to, if any; a layer can be in at most one document.
+  const Document* document() const { return document_; }
 
   // The provided views, from the most preferred one.
   virtual std::span<const ViewProvider> views() const = 0;
   // The first successfully created provided view matching all the selectors; if there is none, throws or returns nullptr.
-  std::unique_ptr<View> create_view(std::span<const Selector> selectors, const Document* document = nullptr, bool throw_on_error = true) const;
+  std::unique_ptr<View> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
   template<std::derived_from<View> T>
-  std::unique_ptr<T> create_view(std::span<const Selector> selectors, const Document* document = nullptr, bool throw_on_error = true) const;
+  std::unique_ptr<T> create_view(std::span<const Selector> selectors, bool throw_on_error = true) const;
 
   virtual std::string_view type() const = 0;
 
@@ -68,8 +69,6 @@ class Layer {
 
  protected:
   explicit Layer(std::string_view name) : name(name) {}
-  Layer(Layer&&) = default;
-  Layer& operator=(Layer&&) = default;
 
   virtual void from_json(Json& json, const Document* document);
   virtual bool matches_selector(const Selector& selector) const;
@@ -86,6 +85,9 @@ class Layer {
   static void reference_to_json(Json& json, std::string_view key, const View* view);
 
  private:
+  friend class Document;
+  const Document* document_ = nullptr;
+
   static const std::string* find_reference(const Json& json, std::string_view key, const Document* document);
   static const Layer& find_referenced_layer(std::string_view name, std::string_view key, const Document& document);
   static const Layer* find_layer_reference(const Json& json, std::string_view key, const Document* document);
@@ -106,12 +108,12 @@ template<std::derived_from<View> T>
 std::unique_ptr<T> Layer::reference_from_json(const Json& json, std::string_view key, const Document* document) {
   auto [layer, selectors] = find_view_reference(json, key, document);
   if (!layer) return nullptr;
-  return layer->create_view<T>(selectors, document);
+  return layer->create_view<T>(selectors);
 }
 
 template<std::derived_from<View> T>
-std::unique_ptr<T> Layer::create_view(std::span<const Selector> selectors, const Document* document, bool throw_on_error) const {
-  auto view = create_view(selectors, document, throw_on_error);
+std::unique_ptr<T> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
+  auto view = create_view(selectors, throw_on_error);
   if (!view) return nullptr;
   if (!dynamic_cast<T*>(view.get())) {
     if (!throw_on_error) return nullptr;
@@ -129,13 +131,6 @@ class TypedLayer : public Base {
   }
 
   std::span<const ViewProvider> views() const override { return T::provided_views(); }
-
-  std::unique_ptr<Layer> move_to_unique() override {
-    T& self = static_cast<T&>(*this);
-    auto moved = std::make_unique<T>(std::move(self));
-    self = T();
-    return moved;
-  }
 
  private:
   template<typename... Args>

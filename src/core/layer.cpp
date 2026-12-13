@@ -17,7 +17,7 @@
 
 namespace linpipe {
 
-std::unique_ptr<Layer> Layer::create_from_json(Json& json, const Document* document) {
+Ref<Layer> Layer::create_from_json(Json& json, const Document* document) {
   auto type = json_extract<std::string>(json, "type");
   auto name = json_extract<std::string>(json, "name");
   auto layer = create(type, name);
@@ -61,7 +61,7 @@ const std::string* Layer::find_reference(const Json& json, std::string_view key,
 }
 
 const Layer& Layer::find_referenced_layer(std::string_view name, std::string_view key, const Document& document) {
-  auto layer = std::ranges::find_if(document.layers(), [&name](const std::unique_ptr<Layer>& layer) { return layer->name == name; });
+  auto layer = std::ranges::find_if(document.layers(), [&name](const Ref<Layer>& layer) { return layer->name == name; });
   if (layer == document.layers().end())
     throw LinPipeError("No layer named '{}' referenced by '{}' exists in the document", name, key);
   return **layer;
@@ -96,7 +96,7 @@ bool Layer::matches_selector(const Selector& selector) const {
   return false;
 }
 
-std::unique_ptr<View> Layer::create_view(std::span<const Selector> selectors, const Document* document, bool throw_on_error) const {
+std::unique_ptr<View> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
   auto provides = [selectors](const ViewProvider& provider) {
     return std::ranges::all_of(selectors, [&provider](const Selector& selector) {
       return std::ranges::any_of(provider.selectors, [&selector](const Selector& offered) {
@@ -108,7 +108,7 @@ std::unique_ptr<View> Layer::create_view(std::span<const Selector> selectors, co
 
   for (const auto& provider : views())
     if (provides(provider))
-      if (auto view = provider.create(*this, selectors, document))
+      if (auto view = provider.create(*this, selectors))
         return view;
 
   if (!throw_on_error) return nullptr;

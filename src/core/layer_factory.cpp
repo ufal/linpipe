@@ -18,12 +18,12 @@
 
 namespace linpipe {
 
-std::unique_ptr<Layer> Layer::create(std::string_view type, std::string_view name) {
-  if (type == LabeledTokenSpansLayer::TYPE) return std::make_unique<LabeledTokenSpansLayer>(name);
-  if (type == LabeledTokensLayer::TYPE) return std::make_unique<LabeledTokensLayer>(name);
-  if (type == PlainTextLayer::TYPE) return std::make_unique<PlainTextLayer>(name);
-  if (type == TokenSpansLayer::TYPE) return std::make_unique<TokenSpansLayer>(name);
-  if (type == TokensLayer::TYPE) return std::make_unique<TokensLayer>(name);
+Ref<Layer> Layer::create(std::string_view type, std::string_view name) {
+  if (type == LabeledTokenSpansLayer::TYPE) return make_ref<LabeledTokenSpansLayer>(name);
+  if (type == LabeledTokensLayer::TYPE) return make_ref<LabeledTokensLayer>(name);
+  if (type == PlainTextLayer::TYPE) return make_ref<PlainTextLayer>(name);
+  if (type == TokenSpansLayer::TYPE) return make_ref<TokenSpansLayer>(name);
+  if (type == TokensLayer::TYPE) return make_ref<TokensLayer>(name);
 
   throw LinPipeError("Cannot create a layer of an unknown type '{}'", type);
 }

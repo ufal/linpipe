@@ -20,9 +20,6 @@ class TokensLayer : public TypedLayer<TokensLayer> {
  public:
   static constexpr std::string_view TYPE = "tokens";
 
-  explicit TokensLayer(std::string_view name = {}, std::unique_ptr<PlainTextView> plain_text_view = nullptr)
-      : TypedLayer(name.empty() ? TYPE : name), plain_text_view_(std::move(plain_text_view)) {}
-
   // The plain text the tokens come from, if any; it can be set only in the constructor.
   const PlainTextView* plain_text_view() const { return plain_text_view_.get(); }
   std::vector<const Layer*> references() const override;
@@ -41,6 +38,9 @@ class TokensLayer : public TypedLayer<TokensLayer> {
   std::string to_html() const override;
 
  protected:
+  explicit TokensLayer(std::string_view name = {}, std::unique_ptr<PlainTextView> plain_text_view = nullptr)
+      : TypedLayer(name.empty() ? TYPE : name), plain_text_view_(std::move(plain_text_view)) {}
+
   void from_json(Json& json, const Document* document) override;
   // Additionally to the generic selectors, any number of "ref" selectors can be given, as in TokensView::matches_selector.
   bool matches_selector(const Selector& selector) const override;

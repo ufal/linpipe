@@ -20,9 +20,6 @@ class TokenSpansLayer : public TypedLayer<TokenSpansLayer> {
  public:
   static constexpr std::string_view TYPE = "token_spans";
 
-  explicit TokenSpansLayer(std::string_view name = {}, std::unique_ptr<TokensView> tokens_view = nullptr)
-      : TypedLayer(name.empty() ? TYPE : name), tokens_view_(std::move(tokens_view)) {}
-
   // The tokens the spans belong to; it is required and throws if missing, which happens only in an empty layer
   // created by Layer::create. It can be set only in the constructor.
   const TokensView& tokens_view() const;
@@ -44,6 +41,9 @@ class TokenSpansLayer : public TypedLayer<TokenSpansLayer> {
   std::string to_html() const override;
 
  protected:
+  explicit TokenSpansLayer(std::string_view name = {}, std::unique_ptr<TokensView> tokens_view = nullptr)
+      : TypedLayer(name.empty() ? TYPE : name), tokens_view_(std::move(tokens_view)) {}
+
   void from_json(Json& json, const Document* document) override;
   // Additionally to the generic selectors, any number of "ref" selectors can be given, as in TokenSpansView::matches_selector.
   bool matches_selector(const Selector& selector) const override;

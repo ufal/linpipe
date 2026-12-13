@@ -15,10 +15,10 @@
 namespace linpipe {
 
 TEST_CASE("PlainTextLayer") {
-  PlainTextLayer plain_text;
-  CHECK(plain_text.type() == "plain_text");
-  CHECK(plain_text.name == "plain_text");
-  CHECK(PlainTextLayer("text").name == "text");
+  auto plain_text = make_ref<PlainTextLayer>();
+  CHECK(plain_text->type() == "plain_text");
+  CHECK(plain_text->name == "plain_text");
+  CHECK(make_ref<PlainTextLayer>("text")->name == "text");
 }
 
 TEST_CASE("PlainTextLayer Layer::create") {
@@ -30,35 +30,18 @@ TEST_CASE("PlainTextLayer Layer::create") {
   CHECK_THROWS_AS(Layer::create("unknown"), LinPipeError);
 }
 
-TEST_CASE("PlainTextLayer Layer::move_to_unique") {
-  PlainTextLayer plain_text("text");
-  plain_text.text = "hello world";
-  plain_text.model = "udpipe";
-
-  Layer& layer = plain_text;
-  auto moved = layer.move_to_unique();
-  CHECK(moved->type() == "plain_text");
-  CHECK(moved->name == "text");
-  CHECK(moved->model == "udpipe");
-  CHECK(dynamic_cast<PlainTextLayer&>(*moved).text == "hello world");
-
-  CHECK(plain_text.name == "plain_text");
-  CHECK(plain_text.model.empty());
-  CHECK(plain_text.text.empty());
-}
-
 TEST_CASE("PlainTextLayer Layer::matches") {
-  PlainTextLayer layer("text");
-  layer.model = "udpipe";
+  auto layer = make_ref<PlainTextLayer>("text");
+  layer->model = "udpipe";
 
-  CHECK(layer.matches({}));
-  CHECK(layer.matches(std::vector<Selector>{{"type", "plain_text"}}));
-  CHECK(layer.matches(std::vector<Selector>{{"", "plain_text"}}));
-  CHECK_FALSE(layer.matches(std::vector<Selector>{{"", "text"}}));
-  CHECK(layer.matches(std::vector<Selector>{{"name", "text"}, {"model", "udpipe"}}));
-  CHECK_FALSE(layer.matches(std::vector<Selector>{{"name", "other"}}));
-  CHECK_FALSE(layer.matches(std::vector<Selector>{{"name", "text"}, {"model", "other"}}));
-  CHECK_FALSE(layer.matches(std::vector<Selector>{{"unknown", "text"}}));
+  CHECK(layer->matches({}));
+  CHECK(layer->matches(std::vector<Selector>{{"type", "plain_text"}}));
+  CHECK(layer->matches(std::vector<Selector>{{"", "plain_text"}}));
+  CHECK_FALSE(layer->matches(std::vector<Selector>{{"", "text"}}));
+  CHECK(layer->matches(std::vector<Selector>{{"name", "text"}, {"model", "udpipe"}}));
+  CHECK_FALSE(layer->matches(std::vector<Selector>{{"name", "other"}}));
+  CHECK_FALSE(layer->matches(std::vector<Selector>{{"name", "text"}, {"model", "other"}}));
+  CHECK_FALSE(layer->matches(std::vector<Selector>{{"unknown", "text"}}));
 }
 
 class OtherView : public TypedView<OtherView> {
@@ -67,42 +50,42 @@ class OtherView : public TypedView<OtherView> {
 };
 
 TEST_CASE("PlainTextLayer Layer::create_view") {
-  PlainTextLayer layer("text");
-  layer.text = "hello world";
+  auto layer = make_ref<PlainTextLayer>("text");
+  layer->text = "hello world";
 
-  REQUIRE(layer.views().size() == 1);
-  REQUIRE(layer.views()[0].selectors.size() == 1);
-  CHECK(layer.views()[0].selectors[0].key == "type");
-  CHECK(layer.views()[0].selectors[0].value == "plain_text");
+  REQUIRE(layer->views().size() == 1);
+  REQUIRE(layer->views()[0].selectors.size() == 1);
+  CHECK(layer->views()[0].selectors[0].key == "type");
+  CHECK(layer->views()[0].selectors[0].value == "plain_text");
 
   for (auto selectors : {std::vector<Selector>{}, std::vector<Selector>{{"type", "plain_text"}}, std::vector<Selector>{{"", "plain_text"}}}) {
-    auto view = layer.create_view(selectors);
+    auto view = layer->create_view(selectors);
     CHECK(view->type() == "plain_text");
     CHECK(dynamic_cast<PlainTextView&>(*view).text() == "hello world");
-    CHECK(&view->layer() == &layer);
-    CHECK(view->references() == std::vector<const Layer*>{&layer});
+    CHECK(&view->layer() == layer.get());
+    CHECK(view->references() == std::vector<const Layer*>{layer.get()});
     CHECK(fmt::to_string(view->selectors()) == "type=plain_text");
   }
 
-  auto matched = layer.create_view({});
+  auto matched = layer->create_view({});
   for (const auto* selectors : {"", "plain_text", "type=plain_text:layer_name=text", "layer_type=plain_text:layer_name=TEXT"})
     CHECK(matched->matches(parse_selectors(selectors)));
   for (const auto* selectors : {"tokens", "name=text", "layer_name=other", "layer_type=tokens"})
     CHECK_FALSE(matched->matches(parse_selectors(selectors)));
 
-  CHECK_THROWS_AS(layer.create_view(std::vector<Selector>{{"", "other"}}), LinPipeError);
-  CHECK_THROWS_AS(layer.create_view(std::vector<Selector>{{"type", "plain_text"}, {"name", "text"}}), LinPipeError);
+  CHECK_THROWS_AS(layer->create_view(std::vector<Selector>{{"", "other"}}), LinPipeError);
+  CHECK_THROWS_AS(layer->create_view(std::vector<Selector>{{"type", "plain_text"}, {"name", "text"}}), LinPipeError);
 
-  std::unique_ptr<PlainTextView> view = layer.create_view<PlainTextView>({});
+  std::unique_ptr<PlainTextView> view = layer->create_view<PlainTextView>({});
   CHECK(view->text() == "hello world");
-  CHECK(layer.create_view<View>({})->type() == "plain_text");
-  CHECK_THROWS_AS(layer.create_view<OtherView>({}), LinPipeError);
+  CHECK(layer->create_view<View>({})->type() == "plain_text");
+  CHECK_THROWS_AS(layer->create_view<OtherView>({}), LinPipeError);
 
-  CHECK(layer.create_view(std::vector<Selector>{{"", "plain_text"}}, nullptr, false));
-  CHECK_FALSE(layer.create_view(std::vector<Selector>{{"", "other"}}, nullptr, false));
-  CHECK(layer.create_view<PlainTextView>({}, nullptr, false));
-  CHECK_FALSE(layer.create_view<PlainTextView>(std::vector<Selector>{{"", "other"}}, nullptr, false));
-  CHECK_FALSE(layer.create_view<OtherView>({}, nullptr, false));
+  CHECK(layer->create_view(std::vector<Selector>{{"", "plain_text"}}, false));
+  CHECK_FALSE(layer->create_view(std::vector<Selector>{{"", "other"}}, false));
+  CHECK(layer->create_view<PlainTextView>({}, false));
+  CHECK_FALSE(layer->create_view<PlainTextView>(std::vector<Selector>{{"", "other"}}, false));
+  CHECK_FALSE(layer->create_view<OtherView>({}, false));
 }
 
 TEST_CASE("PlainTextLayer Layer::create_from_json") {
@@ -135,15 +118,15 @@ TEST_CASE("PlainTextLayer Layer::create_from_json") {
 }
 
 TEST_CASE("PlainTextLayer View::to_layer") {
-  PlainTextLayer layer("text");
-  layer.text = "hello world";
-  layer.model = "LinPipe";
-  layer.license = "CC BY-SA";
-  layer.timestamp = "2026-01-01T12:00:00Z";
+  auto layer = make_ref<PlainTextLayer>("text");
+  layer->text = "hello world";
+  layer->model = "LinPipe";
+  layer->license = "CC BY-SA";
+  layer->timestamp = "2026-01-01T12:00:00Z";
 
-  auto copy = layer.create_view({})->to_layer();
+  auto copy = layer->create_view({})->to_layer();
   CHECK(dynamic_cast<PlainTextLayer*>(copy.get()));
-  CHECK(copy->to_json() == layer.to_json());
+  CHECK(copy->to_json() == layer->to_json());
 }
 
 } // namespace linpipe

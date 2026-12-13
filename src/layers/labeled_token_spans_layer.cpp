@@ -119,7 +119,7 @@ void LabeledTokenSpansLayer::append_label(std::string_view label) {
 std::span<const ViewProvider> LabeledTokenSpansLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(LabeledTokenSpansView::TYPE)}, {"ref", "*"}, {"tagset", "*"}},
-     [](const Layer& layer, std::span<const Selector> selectors, const Document* /*document*/) -> std::unique_ptr<View> {
+     [](const Layer& layer, std::span<const Selector> selectors) -> std::unique_ptr<View> {
        const auto& labeled_token_spans = static_cast<const LabeledTokenSpansLayer&>(layer);
        // A layer without the required token spans view (only an empty one from Layer::create) provides no view; otherwise,
        // the view is provided only if it matches all the selectors, including the "ref" ones (see LabeledTokenSpansView::matches_selector).
