@@ -12,6 +12,7 @@
 #include <atomic>
 
 #include "common.h"
+#include "utils/sharded_counter.h"
 
 namespace linpipe {
 
@@ -20,7 +21,8 @@ class Ref;
 
 // A base of the intrusively reference-counted objects of the hierarchy rooted at Root, which must derive from it
 // directly. The objects should have protected constructors, so that they can be created only by make_ref; they
-// are deleted when the last Ref to them is destroyed, and they cannot be copied or moved.
+// are deleted when the last Ref to them is destroyed, and they cannot be copied or moved. The number of live
+// objects of the hierarchy is tracked, without any contention among threads.
 template<typename Root>
 class RefCounted {
  public:
@@ -28,10 +30,13 @@ class RefCounted {
   RefCounted(RefCounted&&) = delete;
   RefCounted& operator=(const RefCounted&) = delete;
   RefCounted& operator=(RefCounted&&) = delete;
-  virtual ~RefCounted() = default;
+  virtual ~RefCounted() { ShardedCounter<RefCounted>::add(-1); }
+
+  // The number of live objects of the hierarchy; it is exact when no objects are created or destroyed concurrently.
+  static ptrdiff_t live_objects() { return ShardedCounter<RefCounted>::value(); }
 
  private:
-  RefCounted() = default;
+  RefCounted() noexcept { ShardedCounter<RefCounted>::add(1); }
   friend Root;
   template<typename T>
   friend class Ref;
