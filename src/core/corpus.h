@@ -14,9 +14,15 @@
 
 namespace linpipe {
 
-class Corpus {
+// A corpus of documents, which it keeps alive; it is reference-counted, so it is created by make_ref.
+class Corpus : public RefCounted<Corpus> {
  public:
+  virtual ~Corpus() = default;
+
   std::vector<Ref<Document>> documents;
+
+ protected:
+  Corpus() = default;
 };
 
 } // namespace linpipe

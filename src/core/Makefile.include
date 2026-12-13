@@ -14,6 +14,7 @@ LINPIPE_OBJECTS += core/selector
 LINPIPE_OBJECTS += core/span_encoding
 LINPIPE_OBJECTS += core/view
 
+LINPIPE_TESTS += core/corpus_test
 LINPIPE_TESTS += core/document_test
 LINPIPE_TESTS += core/layer_test
 LINPIPE_TESTS += core/selector_test
