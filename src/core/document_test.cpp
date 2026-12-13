@@ -125,6 +125,8 @@ TEST_CASE("Views keep their layers alive") {
   const auto& text = doc->add_layer(make_ref<PlainTextLayer>());
   const auto& tokens = doc->add_layer(make_ref<TokensLayer>("", text.create_view<PlainTextView>({})));
   auto view = tokens.create_view<TokensView>({});
+  CHECK(view->plain_text_view() == tokens.plain_text_view());
+  CHECK(View::live_objects() == 2);
 
   // The view keeps the tokens layer alive, which keeps the plain text layer alive through its view.
   doc.reset();
@@ -133,6 +135,7 @@ TEST_CASE("Views keep their layers alive") {
 
   view.reset();
   CHECK(Layer::live_objects() == 0);
+  CHECK(View::live_objects() == 0);
 }
 
 TEST_CASE("Document::create_view") {

@@ -80,10 +80,14 @@ TEST_CASE("Ref") {
     CHECK(moved == shape);
     CHECK(Circle::circles == 1);
 
+    Ref<Circle> cast = static_ref_cast<Circle>(Ref<Shape>(make_ref<Circle>(4)));
+    CHECK(cast->radius == 4);
+    CHECK(Circle::circles == 2);
+
     shape = make_ref<Shape>("square");
     CHECK(shape != moved);
-    CHECK(Shape::live_objects() == 2);
-    CHECK(Shape::shapes == 2);
+    CHECK(Shape::live_objects() == 3);
+    CHECK(Shape::shapes == 3);
   }
 
   SUBCASE("can be created from a raw pointer to a live object") {

@@ -12,6 +12,7 @@
 
 #include "core/document.h"
 #include "core/layer.h"
+#include "core/view.h"
 #include "utils/env_utf8.h"
 
 int main(int argc, char* argv[]) {
@@ -21,10 +22,10 @@ int main(int argc, char* argv[]) {
 
   int result = doctest::Context(argc, argv).run();
 
-  // All layers and documents must have been freed.
-  auto layers = linpipe::Layer::live_objects(), documents = linpipe::Document::live_objects();
-  if (layers || documents) {
-    std::cerr << "The tests leaked " << layers << " layers and " << documents << " documents" << std::endl;
+  // All documents, layers, and views must have been freed.
+  auto documents = linpipe::Document::live_objects(), layers = linpipe::Layer::live_objects(), views = linpipe::View::live_objects();
+  if (documents || layers || views) {
+    std::cerr << "The tests leaked " << documents << " documents, " << layers << " layers, and " << views << " views" << std::endl;
     if (!result) result = 1;
   }
 

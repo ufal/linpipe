@@ -11,6 +11,7 @@
 #include "lib/doctest/doctest.h"
 #include "lib/json/json.h"
 #include "views/plain_text_view.h"
+#include "views/tokens_view.h"
 
 namespace linpipe {
 
@@ -44,11 +45,6 @@ TEST_CASE("PlainTextLayer Layer::matches") {
   CHECK_FALSE(layer->matches(std::vector<Selector>{{"unknown", "text"}}));
 }
 
-class OtherView : public TypedView<OtherView> {
- public:
-  static constexpr std::string_view TYPE = "other";
-};
-
 TEST_CASE("PlainTextLayer Layer::create_view") {
   auto layer = make_ref<PlainTextLayer>("text");
   layer->text = "hello world";
@@ -76,16 +72,16 @@ TEST_CASE("PlainTextLayer Layer::create_view") {
   CHECK_THROWS_AS(layer->create_view(std::vector<Selector>{{"", "other"}}), LinPipeError);
   CHECK_THROWS_AS(layer->create_view(std::vector<Selector>{{"type", "plain_text"}, {"name", "text"}}), LinPipeError);
 
-  std::unique_ptr<PlainTextView> view = layer->create_view<PlainTextView>({});
+  Ref<PlainTextView> view = layer->create_view<PlainTextView>({});
   CHECK(view->text() == "hello world");
   CHECK(layer->create_view<View>({})->type() == "plain_text");
-  CHECK_THROWS_AS(layer->create_view<OtherView>({}), LinPipeError);
+  CHECK_THROWS_AS(layer->create_view<TokensView>({}), LinPipeError);
 
   CHECK(layer->create_view(std::vector<Selector>{{"", "plain_text"}}, false));
   CHECK_FALSE(layer->create_view(std::vector<Selector>{{"", "other"}}, false));
   CHECK(layer->create_view<PlainTextView>({}, false));
   CHECK_FALSE(layer->create_view<PlainTextView>(std::vector<Selector>{{"", "other"}}, false));
-  CHECK_FALSE(layer->create_view<OtherView>({}, false));
+  CHECK_FALSE(layer->create_view<TokensView>({}, false));
 }
 
 TEST_CASE("PlainTextLayer Layer::create_from_json") {

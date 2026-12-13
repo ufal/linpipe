@@ -17,9 +17,10 @@ namespace {
 
 class PlainTextLayerView : public PlainTextView {
  public:
-  PlainTextLayerView(const PlainTextLayer& layer, std::vector<Selector> selectors) : PlainTextView(layer, std::move(selectors)) {}
-
   std::string_view text() const override { return static_cast<const PlainTextLayer&>(layer()).text; }
+
+ protected:
+  PlainTextLayerView(const PlainTextLayer& layer, std::vector<Selector> selectors) : PlainTextView(layer, std::move(selectors)) {}
 };
 
 } // namespace
@@ -42,9 +43,9 @@ std::string PlainTextLayer::to_html() const {
 std::span<const ViewProvider> PlainTextLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(PlainTextView::TYPE)}},
-     [](const Layer& layer, std::span<const Selector> /*selectors*/) -> std::unique_ptr<View> {
-       return std::make_unique<PlainTextLayerView>(static_cast<const PlainTextLayer&>(layer),
-                                                   std::vector<Selector>{{"type", std::string(PlainTextView::TYPE)}});
+     [](const Layer& layer, std::span<const Selector> /*selectors*/) -> Ref<View> {
+       return make_ref<PlainTextLayerView>(static_cast<const PlainTextLayer&>(layer),
+                                           std::vector<Selector>{{"type", std::string(PlainTextView::TYPE)}});
      }},
   };
   return providers;

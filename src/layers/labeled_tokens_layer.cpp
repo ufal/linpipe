@@ -17,15 +17,16 @@ namespace {
 
 class LabeledTokensLayerView : public LabeledTokensView {
  public:
-  LabeledTokensLayerView(const LabeledTokensLayer& layer, std::vector<Selector> selectors)
-      : LabeledTokensView(layer, std::move(selectors)) {}
-
   const TokensView& tokens_view() const override { return labeled_tokens_layer().tokens_view(); }
   std::string_view tagset() const override { return labeled_tokens_layer().tagset(); }
   SpanEncoding span_encoding() const override { return labeled_tokens_layer().span_encoding(); }
 
   size_t num_tokens() const override { return labeled_tokens_layer().num_tokens(); }
   std::string_view label(ptrdiff_t index) const override { return labeled_tokens_layer().label(index); }
+
+ protected:
+  LabeledTokensLayerView(const LabeledTokensLayer& layer, std::vector<Selector> selectors)
+      : LabeledTokensView(layer, std::move(selectors)) {}
 
  private:
   const LabeledTokensLayer& labeled_tokens_layer() const { return static_cast<const LabeledTokensLayer&>(layer()); }
@@ -124,7 +125,7 @@ void LabeledTokensLayer::append_label(std::string_view label) {
 std::span<const ViewProvider> LabeledTokensLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(LabeledTokensView::TYPE)}, {"ref", "*"}, {"tagset", "*"}, {"span_encoding", "*"}},
-     [](const Layer& layer, std::span<const Selector> selectors) -> std::unique_ptr<View> {
+     [](const Layer& layer, std::span<const Selector> selectors) -> Ref<View> {
        const auto& labeled_tokens = static_cast<const LabeledTokensLayer&>(layer);
        // A layer without the required tokens view (only an empty one from Layer::create) provides no view; otherwise,
        // the view is provided only if it matches all the selectors, including the "ref" ones (see LabeledTokensView::matches_selector).
@@ -133,7 +134,7 @@ std::span<const ViewProvider> LabeledTokensLayer::provided_views() {
        if (!labeled_tokens.tagset().empty()) canonical.push_back({"tagset", labeled_tokens.tagset()});
        if (labeled_tokens.span_encoding() != SpanEncoding::NONE)
          canonical.push_back({"span_encoding", std::string(labeled_tokens.span_encoding().name())});
-       auto view = std::make_unique<LabeledTokensLayerView>(labeled_tokens, std::move(canonical));
+       auto view = make_ref<LabeledTokensLayerView>(labeled_tokens, std::move(canonical));
        if (!view->matches(selectors)) return nullptr;
        return view;
      }},
