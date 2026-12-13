@@ -216,8 +216,6 @@ class Document {
   bool del_metadata_key(LINPIPE_STRING_VIEW key);
 };
 
-LINPIPE_UNIQUE_PTR_VECTOR(Documents, Document, "A vector of documents.");
-
 /**
  A corpus, i.e., a sequence of documents.*/
 class Corpus {
