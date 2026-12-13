@@ -19,6 +19,9 @@ namespace linpipe {
 template<typename T>
 class Ref;
 
+template<typename T, typename U>
+Ref<T> static_ref_cast(Ref<U> ref) noexcept;
+
 // A base of the intrusively reference-counted objects of the hierarchy rooted at Root, which must derive from it
 // directly and have a virtual destructor. The objects should have protected constructors, so that they can be
 // created only by make_ref; they are deleted when the last Ref to them is destroyed, and they cannot be copied
@@ -72,7 +75,7 @@ class Ref {
   Ref(const Ref<U>& other) noexcept : Ref(other.ptr_) {}
   template<typename U>
     requires std::convertible_to<U*, T*>
-  Ref(Ref<U>&& other) noexcept : ptr_(std::exchange(other.ptr_, nullptr)) {}  // NOLINT(cppcoreguidelines-rvalue-reference-param-not-moved)
+  Ref(Ref<U>&& other) noexcept : Ref(static_ref_cast<T>(std::move(other))) {}
   ~Ref() {
     if (ptr_) ptr_->ref_release();
   }
@@ -99,6 +102,8 @@ class Ref {
   friend class Ref;
   template<typename U, typename... Args>
   friend Ref<U> make_ref(Args&&... args);
+  template<typename U, typename V>
+  friend Ref<U> static_ref_cast(Ref<V> ref) noexcept;
 
   struct Adopt {};
   Ref(T* ptr, Adopt /*adopt*/) noexcept : ptr_(ptr) {}
@@ -114,6 +119,13 @@ bool operator==(const Ref<T>& a, const Ref<U>& b) noexcept {
 template<typename T>
 bool operator==(const Ref<T>& a, std::nullptr_t) noexcept {
   return !a;
+}
+
+// Convert the reference to one of a base or derived type T, which the object must have; a moved reference
+// keeps the reference count unchanged.
+template<typename T, typename U>
+Ref<T> static_ref_cast(Ref<U> ref) noexcept {
+  return Ref<T>(static_cast<T*>(std::exchange(ref.ptr_, nullptr)), typename Ref<T>::Adopt{});
 }
 
 // Create a new T, whose constructors can be protected, and return the only Ref to it.

@@ -96,7 +96,7 @@ bool Layer::matches_selector(const Selector& selector) const {
   return false;
 }
 
-std::unique_ptr<View> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
+Ref<View> Layer::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
   auto provides = [selectors](const ViewProvider& provider) {
     return std::ranges::all_of(selectors, [&provider](const Selector& selector) {
       return std::ranges::any_of(provider.selectors, [&selector](const Selector& offered) {

@@ -38,7 +38,7 @@ class TokensLayer : public TypedLayer<TokensLayer> {
   std::string to_html() const override;
 
  protected:
-  explicit TokensLayer(std::string_view name = {}, std::unique_ptr<PlainTextView> plain_text_view = nullptr)
+  explicit TokensLayer(std::string_view name = {}, Ref<PlainTextView> plain_text_view = nullptr)
       : TypedLayer(name.empty() ? TYPE : name), plain_text_view_(std::move(plain_text_view)) {}
 
   void from_json(Json& json, const Document* document) override;
@@ -56,7 +56,7 @@ class TokensLayer : public TypedLayer<TokensLayer> {
   std::string_view plain_text_part(const Range& range) const;
   void append_stored_token(std::string_view token);
 
-  std::unique_ptr<PlainTextView> plain_text_view_;
+  Ref<PlainTextView> plain_text_view_;
   // The stored tokens are concatenated in tokens_, and token_ends_ contains the end of every token in tokens_;
   // the tokens given by their range in the plain text are not stored and have the OMITTED bit set in token_ends_.
   // The token_ranges_ contains the ranges of the tokens, with Range::NONE for tokens without a range.

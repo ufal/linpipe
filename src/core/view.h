@@ -14,8 +14,10 @@
 
 namespace linpipe {
 
-// A view of a layer, created by one of the view providers of the layer; it keeps the layer alive.
-class View {
+// A view of a layer, created by one of the view providers of the layer; it keeps the layer alive. Views are
+// reference-counted, so all view types have protected constructors and are created by make_ref. Layers can store
+// views of other layers, but never of themselves, which would create a reference cycle.
+class View : public RefCounted<View> {
  public:
   static constexpr std::string_view TYPE = "view";
 
@@ -48,7 +50,7 @@ class View {
 
   // Helpers for to_layer: re-create an equivalent view of the same layer, and copy the metadata of layer() to a layer.
   template<std::derived_from<View> T>
-  static std::unique_ptr<T> recreate(const T& view) { return view.layer().template create_view<T>(view.selectors()); }
+  static Ref<T> recreate(const T& view) { return view.layer().template create_view<T>(view.selectors()); }
   Ref<Layer> with_layer_metadata(Ref<Layer> target) const;
 
  private:

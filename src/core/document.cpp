@@ -75,7 +75,7 @@ Ref<Layer> Document::del_layer(std::span<const Selector> selectors) {
   return deleted;
 }
 
-std::unique_ptr<View> Document::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
+Ref<View> Document::create_view(std::span<const Selector> selectors, bool throw_on_error) const {
   auto [layer_selectors, view_selectors] = split_layer_selectors(selectors);
 
   for (const auto& layer : layers_ | std::views::reverse)

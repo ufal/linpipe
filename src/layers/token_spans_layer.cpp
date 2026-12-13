@@ -17,12 +17,13 @@ namespace {
 
 class TokenSpansLayerView : public TokenSpansView {
  public:
-  TokenSpansLayerView(const TokenSpansLayer& layer, std::vector<Selector> selectors) : TokenSpansView(layer, std::move(selectors)) {}
-
   const TokensView& tokens_view() const override { return token_spans_layer().tokens_view(); }
 
   size_t num_spans() const override { return token_spans_layer().num_spans(); }
   Range span(ptrdiff_t index) const override { return token_spans_layer().span(index); }
+
+ protected:
+  TokenSpansLayerView(const TokenSpansLayer& layer, std::vector<Selector> selectors) : TokenSpansView(layer, std::move(selectors)) {}
 
  private:
   const TokenSpansLayer& token_spans_layer() const { return static_cast<const TokenSpansLayer&>(layer()); }
@@ -105,12 +106,12 @@ bool TokenSpansLayer::matches_selector(const Selector& selector) const {
 std::span<const ViewProvider> TokenSpansLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(TokenSpansView::TYPE)}, {"ref", "*"}},
-     [](const Layer& layer, std::span<const Selector> selectors) -> std::unique_ptr<View> {
+     [](const Layer& layer, std::span<const Selector> selectors) -> Ref<View> {
        const auto& token_spans = static_cast<const TokenSpansLayer&>(layer);
        // A layer without the required tokens view (only an empty one from Layer::create) provides no view; otherwise,
        // the view is provided only if it matches all the selectors, including the "ref" ones (see TokenSpansView::matches_selector).
        if (!token_spans.tokens_view_) return nullptr;
-       auto view = std::make_unique<TokenSpansLayerView>(token_spans, std::vector<Selector>{{"type", std::string(TokenSpansView::TYPE)}});
+       auto view = make_ref<TokenSpansLayerView>(token_spans, std::vector<Selector>{{"type", std::string(TokenSpansView::TYPE)}});
        if (!view->matches(selectors)) return nullptr;
        return view;
      }},

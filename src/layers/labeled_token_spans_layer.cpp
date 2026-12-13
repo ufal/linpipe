@@ -17,14 +17,15 @@ namespace {
 
 class LabeledTokenSpansLayerView : public LabeledTokenSpansView {
  public:
-  LabeledTokenSpansLayerView(const LabeledTokenSpansLayer& layer, std::vector<Selector> selectors)
-      : LabeledTokenSpansView(layer, std::move(selectors)) {}
-
   const TokenSpansView& token_spans_view() const override { return labeled_token_spans_layer().token_spans_view(); }
   std::string_view tagset() const override { return labeled_token_spans_layer().tagset(); }
 
   size_t num_spans() const override { return labeled_token_spans_layer().num_spans(); }
   std::string_view label(ptrdiff_t index) const override { return labeled_token_spans_layer().label(index); }
+
+ protected:
+  LabeledTokenSpansLayerView(const LabeledTokenSpansLayer& layer, std::vector<Selector> selectors)
+      : LabeledTokenSpansView(layer, std::move(selectors)) {}
 
  private:
   const LabeledTokenSpansLayer& labeled_token_spans_layer() const { return static_cast<const LabeledTokenSpansLayer&>(layer()); }
@@ -119,14 +120,14 @@ void LabeledTokenSpansLayer::append_label(std::string_view label) {
 std::span<const ViewProvider> LabeledTokenSpansLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(LabeledTokenSpansView::TYPE)}, {"ref", "*"}, {"tagset", "*"}},
-     [](const Layer& layer, std::span<const Selector> selectors) -> std::unique_ptr<View> {
+     [](const Layer& layer, std::span<const Selector> selectors) -> Ref<View> {
        const auto& labeled_token_spans = static_cast<const LabeledTokenSpansLayer&>(layer);
        // A layer without the required token spans view (only an empty one from Layer::create) provides no view; otherwise,
        // the view is provided only if it matches all the selectors, including the "ref" ones (see LabeledTokenSpansView::matches_selector).
        if (!labeled_token_spans.token_spans_view_) return nullptr;
        std::vector<Selector> canonical{{"type", std::string(LabeledTokenSpansView::TYPE)}};
        if (!labeled_token_spans.tagset().empty()) canonical.push_back({"tagset", labeled_token_spans.tagset()});
-       auto view = std::make_unique<LabeledTokenSpansLayerView>(labeled_token_spans, std::move(canonical));
+       auto view = make_ref<LabeledTokenSpansLayerView>(labeled_token_spans, std::move(canonical));
        if (!view->matches(selectors)) return nullptr;
        return view;
      }},

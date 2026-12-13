@@ -19,13 +19,14 @@ namespace {
 
 class TokensLayerView : public TokensView {
  public:
-  TokensLayerView(const TokensLayer& layer, std::vector<Selector> selectors) : TokensView(layer, std::move(selectors)) {}
-
   const PlainTextView* plain_text_view() const override { return tokens_layer().plain_text_view(); }
 
   size_t num_tokens() const override { return tokens_layer().num_tokens(); }
   std::string_view token(ptrdiff_t index) const override { return tokens_layer().token(index); }
   std::optional<Range> token_range(ptrdiff_t index) const override { return tokens_layer().token_range(index); }
+
+ protected:
+  TokensLayerView(const TokensLayer& layer, std::vector<Selector> selectors) : TokensView(layer, std::move(selectors)) {}
 
  private:
   const TokensLayer& tokens_layer() const { return static_cast<const TokensLayer&>(layer()); }
@@ -163,10 +164,10 @@ void TokensLayer::append_stored_token(std::string_view token) {
 std::span<const ViewProvider> TokensLayer::provided_views() {
   static const std::vector<ViewProvider> providers{
     {{{"type", std::string(TokensView::TYPE)}, {"ref", "*"}},
-     [](const Layer& layer, std::span<const Selector> selectors) -> std::unique_ptr<View> {
+     [](const Layer& layer, std::span<const Selector> selectors) -> Ref<View> {
        // The view is provided only if it matches all the selectors, including the "ref" ones (see TokensView::matches_selector).
-       auto view = std::make_unique<TokensLayerView>(static_cast<const TokensLayer&>(layer),
-                                                     std::vector<Selector>{{"type", std::string(TokensView::TYPE)}});
+       auto view = make_ref<TokensLayerView>(static_cast<const TokensLayer&>(layer),
+                                             std::vector<Selector>{{"type", std::string(TokensView::TYPE)}});
        if (!view->matches(selectors)) return nullptr;
        return view;
      }},
