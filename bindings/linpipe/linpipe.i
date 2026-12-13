@@ -139,5 +139,6 @@ LINPIPE_UNIQUE_PTR_VECTOR(Documents, Document, "A vector of documents.");
 %include "linpipe_views.i"
 %include "linpipe_layers.i"
 %include "linpipe_document.i"
+%include "linpipe_corpus.i"
 %include "linpipe_version.i"
 %include "linpipe_main.i"
