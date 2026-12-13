@@ -44,7 +44,7 @@ const LabeledTokenSpansLayer* add_labeled_token_spans(Document& doc, std::string
 TEST_CASE("LabeledTokenSpansLayer") {
   auto empty = make_ref<LabeledTokenSpansLayer>();
   CHECK(empty->type() == "labeled_token_spans");
-  CHECK(empty->name == "labeled_token_spans");
+  CHECK(empty->name() == "labeled_token_spans");
   CHECK_THROWS_WITH_AS(empty->token_spans_view(), doctest::Contains("has no token spans view"), LinPipeError);
   CHECK(empty->tagset().empty());
   CHECK(empty->references().empty());
@@ -53,7 +53,7 @@ TEST_CASE("LabeledTokenSpansLayer") {
   CHECK_FALSE(empty->create_view({}, false));
 
   auto layer = Layer::create("labeled_token_spans", "ner");
-  CHECK(layer->name == "ner");
+  CHECK(layer->name() == "ner");
   CHECK(dynamic_cast<LabeledTokenSpansLayer*>(layer.get()));
 
   // Multiple labelings of the same spans.
@@ -174,7 +174,7 @@ TEST_CASE("LabeledTokenSpansLayer View::to_layer") {
   auto copy = ner->create_view({})->to_layer();
   const auto* copied = dynamic_cast<LabeledTokenSpansLayer*>(copy.get());
   REQUIRE(copied);
-  CHECK(copied->name == "ner");
+  CHECK(copied->name() == "ner");
   CHECK(&copied->token_spans_view().layer() == spans);
   CHECK(copied->tagset() == "conll");
   CHECK(copied->num_spans() == 4);

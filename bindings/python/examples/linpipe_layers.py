@@ -14,10 +14,10 @@ import sys
 import linpipe
 
 layer = linpipe.PlainTextLayer()
-layer.text = " ".join(sys.argv[1:]) or "Hello, world!"
-layer.model = "manual"
-layer.license = "CC0"
-layer.timestamp = "2026-01-01T12:00:00Z"
+layer.set_text(" ".join(sys.argv[1:]) or "Hello, world!")
+layer.set_model("manual")
+layer.set_license("CC0")
+layer.set_timestamp("2026-01-01T12:00:00Z")
 print("Layer as JSON:", layer.to_json(indent=2))
 
 view = layer.create_view("plain_text")
@@ -25,16 +25,16 @@ assert isinstance(view, linpipe.PlainTextView)
 print(f"Text from a view of type {view.type()}: {view.text()}")
 
 copy = linpipe.Layer.create_from_json(layer.to_json())
-print("Layer recreated from JSON has class", type(copy).__name__, "and model", copy.model,
-      "and license", copy.license, "and timestamp", copy.timestamp)
+print("Layer recreated from JSON has class", type(copy).__name__, "and model", copy.model(),
+      "and license", copy.license(), "and timestamp", copy.timestamp())
 
 # Layers referring to other layers can be added only to the document of the referenced layers.
 document = linpipe.Document()
 text = document.add_layer(layer)
 tokens = linpipe.TokensLayer("words", text.create_view("plain_text"))
 start = 0
-for word in text.text.split():
-    start = text.text.index(word, start)
+for word in text.text().split():
+    start = text.text().index(word, start)
     tokens.add_token(word, linpipe.Range(start, start + len(word)))
     start += len(word)
 tokens.add_token("<end>")  # A token without a range.
@@ -58,10 +58,10 @@ labels.add_label("SENTENCE")
 labels = document.add_layer(labels)
 print("Span labels:", [labels.label(i) for i in range(labels.num_spans())])
 
-print("Layers referenced by the span labels:", [reference.name for reference in labels.references()])
+print("Layers referenced by the span labels:", [reference.name() for reference in labels.references()])
 print("Span labels match 'ref=layer_name=chunks':", labels.matches("ref=layer_name=chunks"))
 loaded = linpipe.Layer.create_from_json(labels.to_json(), document)
-print("Span labels recreated from JSON refer to:", loaded.token_spans_view().layer().name)
+print("Span labels recreated from JSON refer to:", loaded.token_spans_view().layer().name())
 
 try:
     tokens.token(42)

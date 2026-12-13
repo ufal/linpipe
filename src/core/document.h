@@ -79,7 +79,7 @@ const T* Document::get_layer(std::span<const Selector> selectors, bool throw_on_
   if (!layer) return nullptr;
   if (const auto* typed_layer = dynamic_cast<const T*>(layer)) return typed_layer;
   if (!throw_on_error) return nullptr;
-  throw LinPipeError("The layer '{}:name={}' matching the selectors '{}' is not a '{}' layer", layer->type(), layer->name, selectors, T::TYPE);
+  throw LinPipeError("The layer '{}:name={}' matching the selectors '{}' is not a '{}' layer", layer->type(), layer->name(), selectors, T::TYPE);
 }
 
 template<std::derived_from<View> T>

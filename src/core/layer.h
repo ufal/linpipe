@@ -53,10 +53,16 @@ class Layer : public RefCounted<Layer> {
 
   virtual std::string_view type() const = 0;
 
-  std::string name;
-  std::string model;
-  std::string license;
-  std::string timestamp;  // ISO 8601 date-time in UTC, e.g., 2026-01-01T12:00:00Z
+  // The name, model, license, and timestamp (an ISO 8601 date-time in UTC, e.g., 2026-01-01T12:00:00Z) of the
+  // layer; like all layer data, they can be modified only while the layer is not in a document.
+  const std::string& name() const { return name_; }
+  const std::string& model() const { return model_; }
+  const std::string& license() const { return license_; }
+  const std::string& timestamp() const { return timestamp_; }
+  void set_name(std::string_view name);
+  void set_model(std::string_view model);
+  void set_license(std::string_view license);
+  void set_timestamp(std::string_view timestamp);
 
   bool matches(std::span<const Selector> selectors) const;
 
@@ -68,7 +74,11 @@ class Layer : public RefCounted<Layer> {
   virtual std::string to_html() const = 0;
 
  protected:
-  explicit Layer(std::string_view name) : name(name) {}
+  explicit Layer(std::string_view name) : name_(name) {}
+
+  // A layer in a document cannot be modified, because other layers and views may depend on it; every method
+  // modifying the layer must call this method first, which throws if the layer is in a document.
+  void check_modifiable() const;
 
   virtual void from_json(Json& json, const Document* document);
   virtual bool matches_selector(const Selector& selector) const;
@@ -86,6 +96,7 @@ class Layer : public RefCounted<Layer> {
 
  private:
   friend class Document;
+  std::string name_, model_, license_, timestamp_;
   const Document* document_ = nullptr;
 
   static const std::string* find_reference(const Json& json, std::string_view key, const Document* document);
@@ -101,7 +112,7 @@ const T* Layer::reference_from_json(const Json& json, std::string_view key, cons
   const Layer* layer = find_layer_reference(json, key, document);
   if (!layer) return nullptr;
   if (const auto* typed_layer = dynamic_cast<const T*>(layer)) return typed_layer;
-  throw LinPipeError("The layer '{}:name={}' referenced by '{}' is not a '{}' layer", layer->type(), layer->name, key, T::TYPE);
+  throw LinPipeError("The layer '{}:name={}' referenced by '{}' is not a '{}' layer", layer->type(), layer->name(), key, T::TYPE);
 }
 
 template<std::derived_from<View> T>
@@ -117,7 +128,7 @@ Ref<const T> Layer::create_view(std::span<const Selector> selectors, bool throw_
   if (!view) return nullptr;
   if (!dynamic_cast<const T*>(view.get())) {
     if (!throw_on_error) return nullptr;
-    throw LinPipeError("The view of layer '{}:name={}' matching the selectors '{}' is not a '{}' view", type(), name, selectors, T::TYPE);
+    throw LinPipeError("The view of layer '{}:name={}' matching the selectors '{}' is not a '{}' view", type(), name(), selectors, T::TYPE);
   }
   return static_ref_cast<const T>(std::move(view));
 }

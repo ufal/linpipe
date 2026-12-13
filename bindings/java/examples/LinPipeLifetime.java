@@ -37,7 +37,7 @@ class LinPipeLifetime {
     // using the same layer, and every returned object refers to the original one.
     Document document = new Document();
     PlainTextLayer text = new PlainTextLayer("text");
-    text.setText(args.length > 0 ? String.join(" ", args) : "Hello world");
+    text.set_text(args.length > 0 ? String.join(" ", args) : "Hello world");
     Layer added = document.add_layer(text);
     check(added.same_as(text) && added != text, "the added layer is the given one");
     System.out.println("The added layer is the given one: " + added.same_as(text));
@@ -46,7 +46,7 @@ class LinPipeLifetime {
     PlainTextView textView = (PlainTextView) text.create_view("plain_text");
     TokensLayer tokens = new TokensLayer("words", textView);
     textView.delete();
-    for (String word : text.getText().trim().split("\\s+")) tokens.add_token(word);
+    for (String word : text.text().trim().split("\\s+")) tokens.add_token(word);
     document.add_layer(tokens).delete();
 
     // The layers of a document are a read-only vector, which reflects the changes of the document.
@@ -61,6 +61,13 @@ class LinPipeLifetime {
       System.out.println("Caught LinPipeError: " + e.getMessage().split(" at ")[0]);
     }
     layers.delete();
+
+    // A layer in a document cannot be modified.
+    try {
+      text.set_text("Changed");
+    } catch (LinPipeError e) {
+      System.out.println("Caught LinPipeError: " + e.getMessage().split(" at ")[0]);
+    }
 
     // A layer can be in at most one document.
     Document otherDocument = new Document();
@@ -93,7 +100,7 @@ class LinPipeLifetime {
     tokens.delete();
     System.out.println("Live objects with the document layers and a tokens view: " + liveObjects());
     Layer last = layers.back();
-    System.out.println("The last layer of the document is " + last.getName());
+    System.out.println("The last layer of the document is " + last.name());
     last.delete();
     layers.delete();
     System.out.println("Live objects with only a tokens view: " + liveObjects());

@@ -21,7 +21,8 @@ class PlainTextLayer : public TypedLayer<PlainTextLayer> {
   Json to_json() const override;
   std::string to_html() const override;
 
-  std::string text;
+  const std::string& text() const { return text_; }
+  void set_text(std::string_view text);
 
  protected:
   explicit PlainTextLayer(std::string_view name = {}) : TypedLayer(name.empty() ? TYPE : name) {}
@@ -30,6 +31,9 @@ class PlainTextLayer : public TypedLayer<PlainTextLayer> {
 
   static std::span<const ViewProvider> provided_views();
   friend TypedLayer;
+
+ private:
+  std::string text_;
 };
 
 } // namespace linpipe

@@ -17,7 +17,7 @@ namespace {
 
 class PlainTextLayerView : public PlainTextView {
  public:
-  std::string_view text() const override { return static_cast<const PlainTextLayer&>(layer()).text; }
+  std::string_view text() const override { return static_cast<const PlainTextLayer&>(layer()).text(); }
 
  protected:
   PlainTextLayerView(const PlainTextLayer& layer, std::vector<Selector> selectors) : PlainTextView(layer, std::move(selectors)) {}
@@ -25,14 +25,19 @@ class PlainTextLayerView : public PlainTextView {
 
 } // namespace
 
+void PlainTextLayer::set_text(std::string_view text) {
+  check_modifiable();
+  text_ = text;
+}
+
 void PlainTextLayer::from_json(Json& json, const Document* document) {
   Layer::from_json(json, document);
-  text = json_extract<std::string>(json, "text");
+  text_ = json_extract<std::string>(json, "text");
 }
 
 Json PlainTextLayer::to_json() const {
   Json json = Layer::to_json();
-  json["text"] = text;
+  json["text"] = text_;
   return json;
 }
 

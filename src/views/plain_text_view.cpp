@@ -13,8 +13,8 @@
 namespace linpipe {
 
 Ref<Layer> PlainTextView::to_layer() const {
-  auto plain_text = make_ref<PlainTextLayer>(layer().name);
-  plain_text->text = text();
+  auto plain_text = make_ref<PlainTextLayer>(layer().name());
+  plain_text->set_text(text());
   return with_layer_metadata(std::move(plain_text));
 }
 

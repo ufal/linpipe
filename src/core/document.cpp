@@ -22,24 +22,24 @@ const Layer& Document::append_layer(Ref<Layer> layer) {
   if (!layer)
     throw LinPipeError("Cannot add a null layer to a document");
   if (layer->document_)
-    throw LinPipeError("Cannot add the layer '{}:name={}' already in {} document", layer->type(), layer->name,
+    throw LinPipeError("Cannot add the layer '{}:name={}' already in {} document", layer->type(), layer->name(),
                        layer->document_ == this ? "this" : "another");
 
   for (const Layer* reference : layer->references())
     if (std::ranges::none_of(layers_, [reference](const Ref<Layer>& layer) { return layer.get() == reference; }))
-      throw LinPipeError("Cannot add the layer '{}:name={}' referencing a layer not in the document", layer->type(), layer->name);
+      throw LinPipeError("Cannot add the layer '{}:name={}' referencing a layer not in the document", layer->type(), layer->name());
 
-  if (layer->name.empty())
-    layer->name = layer->type();
+  if (layer->name().empty())
+    layer->set_name(layer->type());
 
   auto has_name = [this](std::string_view name) {
-    return std::ranges::any_of(layers_, [name](const Ref<Layer>& layer) { return layer->name == name; });
+    return std::ranges::any_of(layers_, [name](const Ref<Layer>& layer) { return layer->name() == name; });
   };
-  if (has_name(layer->name)) {
+  if (has_name(layer->name())) {
     int suffix = 2;
-    while (has_name(fmt::format("{}_{}", layer->name, suffix)))
+    while (has_name(fmt::format("{}_{}", layer->name(), suffix)))
       suffix++;
-    layer->name = fmt::format("{}_{}", layer->name, suffix);
+    layer->set_name(fmt::format("{}_{}", layer->name(), suffix));
   }
 
   layer->document_ = this;
@@ -66,8 +66,8 @@ Ref<Layer> Document::del_layer(std::span<const Selector> selectors) {
     throw LinPipeError("Multiple layers of the document match the selectors '{}'", selectors);
   for (const auto& later : std::ranges::subrange(std::next(layer), layers_.end()))
     if (auto references = later->references(); std::ranges::find(references, layer->get()) != references.end())
-      throw LinPipeError("Cannot delete the layer '{}:name={}' referenced by the layer '{}:name={}'", (*layer)->type(), (*layer)->name,
-                         later->type(), later->name);
+      throw LinPipeError("Cannot delete the layer '{}:name={}' referenced by the layer '{}:name={}'", (*layer)->type(), (*layer)->name(),
+                         later->type(), later->name());
 
   auto deleted = std::move(*layer);
   layers_.erase(layer);

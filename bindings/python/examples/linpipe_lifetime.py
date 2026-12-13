@@ -22,25 +22,31 @@ def live_objects():
 # using the same layer, and every returned object refers to the original one.
 document = linpipe.Document()
 text = linpipe.PlainTextLayer("text")
-text.text = " ".join(sys.argv[1:]) or "Hello world"
+text.set_text(" ".join(sys.argv[1:]) or "Hello world")
 added = document.add_layer(text)
 assert added == text and added.same_as(text) and hash(added) == hash(text) and added is not text
 print("The added layer is the given one:", added == text, "and it is the latest layer:", document.get_layer() == text)
 
 tokens = linpipe.TokensLayer("words", text.create_view("plain_text"))
-for word in text.text.split():
+for word in text.text().split():
     tokens.add_token(word)
 document.add_layer(tokens)
 print("The tokens layer references the text layer:", tokens.references()[0] == text)
 
 # The layers of a document are a read-only vector, which reflects the changes of the document.
 layers = document.layers()
-print("Document layers:", [layer.name for layer in layers], "contain the text layer:", text in layers)
+print("Document layers:", [layer.name() for layer in layers], "contain the text layer:", text in layers)
 try:
     layers.push_back(linpipe.PlainTextLayer())
 except linpipe.LinPipeError as error:
     print("Caught LinPipeError:", str(error).split(" at ")[0])
 del layers
+
+# A layer in a document cannot be modified.
+try:
+    text.set_text("Changed")
+except linpipe.LinPipeError as error:
+    print("Caught LinPipeError:", str(error).split(" at ")[0])
 
 # A layer can be in at most one document.
 try:
@@ -60,7 +66,7 @@ layers = document.layers()
 view = document.create_view("tokens")
 del corpus, document, text, added, tokens
 print("Live objects with the document layers and a tokens view:", live_objects())
-print("Layers of the document:", [layer.name for layer in layers])
+print("Layers of the document:", [layer.name() for layer in layers])
 del layers
 print("Live objects with only a tokens view:", live_objects())
 print("Tokens of the view:", [view.token(i) for i in range(view.num_tokens())], "of the text:", view.plain_text_view().text())

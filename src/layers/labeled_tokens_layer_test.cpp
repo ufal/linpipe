@@ -39,7 +39,7 @@ const LabeledTokensLayer* add_labeled_tokens(Document& doc, std::string_view nam
 TEST_CASE("LabeledTokensLayer") {
   auto empty = make_ref<LabeledTokensLayer>();
   CHECK(empty->type() == "labeled_tokens");
-  CHECK(empty->name == "labeled_tokens");
+  CHECK(empty->name() == "labeled_tokens");
   CHECK_THROWS_WITH_AS(empty->tokens_view(), doctest::Contains("has no tokens view"), LinPipeError);
   CHECK(empty->tagset().empty());
   CHECK(empty->span_encoding() == SpanEncoding::NONE);
@@ -49,7 +49,7 @@ TEST_CASE("LabeledTokensLayer") {
   CHECK_FALSE(empty->create_view({}, false));
 
   auto layer = Layer::create("labeled_tokens", "ner");
-  CHECK(layer->name == "ner");
+  CHECK(layer->name() == "ner");
   CHECK(dynamic_cast<LabeledTokensLayer*>(layer.get()));
 
   auto doc = make_ref<Document>();
@@ -196,7 +196,7 @@ TEST_CASE("LabeledTokensLayer View::to_layer") {
   auto copy = labeled->create_view({})->to_layer();
   const auto* copied = dynamic_cast<LabeledTokensLayer*>(copy.get());
   REQUIRE(copied);
-  CHECK(copied->name == "ner");
+  CHECK(copied->name() == "ner");
   CHECK(&copied->tokens_view().layer() == words);
   CHECK(copied->tagset() == "conll");
   CHECK(copied->span_encoding() == SpanEncoding::BIO);

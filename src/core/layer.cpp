@@ -26,26 +26,51 @@ Ref<Layer> Layer::create_from_json(Json& json, const Document* document) {
 }
 
 void Layer::from_json(Json& json, const Document* /*document*/) {
-  if (json.contains("model")) model = json_extract<std::string>(json, "model");
-  if (json.contains("license")) license = json_extract<std::string>(json, "license");
-  if (json.contains("timestamp")) timestamp = json_extract<std::string>(json, "timestamp");
+  if (json.contains("model")) model_ = json_extract<std::string>(json, "model");
+  if (json.contains("license")) license_ = json_extract<std::string>(json, "license");
+  if (json.contains("timestamp")) timestamp_ = json_extract<std::string>(json, "timestamp");
+}
+
+void Layer::set_name(std::string_view name) {
+  check_modifiable();
+  name_ = name;
+}
+
+void Layer::set_model(std::string_view model) {
+  check_modifiable();
+  model_ = model;
+}
+
+void Layer::set_license(std::string_view license) {
+  check_modifiable();
+  license_ = license;
+}
+
+void Layer::set_timestamp(std::string_view timestamp) {
+  check_modifiable();
+  timestamp_ = timestamp;
+}
+
+void Layer::check_modifiable() const {
+  if (document_)
+    throw LinPipeError("Cannot modify the layer '{}:name={}', which is in a document", type(), name_);
 }
 
 Json Layer::to_json() const {
-  Json json{{"type", type()}, {"name", name}};
-  if (!model.empty()) json["model"] = model;
-  if (!license.empty()) json["license"] = license;
-  if (!timestamp.empty()) json["timestamp"] = timestamp;
+  Json json{{"type", type()}, {"name", name_}};
+  if (!model_.empty()) json["model"] = model_;
+  if (!license_.empty()) json["license"] = license_;
+  if (!timestamp_.empty()) json["timestamp"] = timestamp_;
   return json;
 }
 
 void Layer::reference_to_json(Json& json, std::string_view key, const Layer* layer) {
-  if (layer) json["references"][key] = layer->name;
+  if (layer) json["references"][key] = layer->name();
 }
 
 void Layer::reference_to_json(Json& json, std::string_view key, const View* view) {
   if (!view) return;
-  std::vector<Selector> selectors{{"layer_name", view->layer().name}};
+  std::vector<Selector> selectors{{"layer_name", view->layer().name()}};
   selectors.insert(selectors.end(), view->selectors().begin(), view->selectors().end());
   json["references"][key] = fmt::to_string(selectors);
 }
@@ -61,7 +86,7 @@ const std::string* Layer::find_reference(const Json& json, std::string_view key,
 }
 
 const Layer& Layer::find_referenced_layer(std::string_view name, std::string_view key, const Document& document) {
-  auto layer = std::ranges::find_if(document.layers(), [&name](const Ref<Layer>& layer) { return layer->name == name; });
+  auto layer = std::ranges::find_if(document.layers(), [&name](const Ref<Layer>& layer) { return layer->name() == name; });
   if (layer == document.layers().end())
     throw LinPipeError("No layer named '{}' referenced by '{}' exists in the document", name, key);
   return **layer;
@@ -91,8 +116,8 @@ bool Layer::matches(std::span<const Selector> selectors) const {
 
 bool Layer::matches_selector(const Selector& selector) const {
   if (selector.key.empty() || selector.key == "type") return selector.matches(type());
-  if (selector.key == "name") return selector.matches(name);
-  if (selector.key == "model") return selector.matches(model);
+  if (selector.key == "name") return selector.matches(name_);
+  if (selector.key == "model") return selector.matches(model_);
   return false;
 }
 
@@ -112,7 +137,7 @@ Ref<const View> Layer::create_view(std::span<const Selector> selectors, bool thr
         return view;
 
   if (!throw_on_error) return nullptr;
-  throw LinPipeError("No view of layer '{}:type={}' matches the selectors '{}'", name, type(), selectors);
+  throw LinPipeError("No view of layer '{}:type={}' matches the selectors '{}'", name_, type(), selectors);
 }
 
 } // namespace linpipe

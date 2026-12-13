@@ -30,8 +30,8 @@ class Document {
     /**
      Add the given layer to the document.
 
-     The layer itself is added to the document, which keeps it alive; it must not
-     be modified afterwards. An unnamed layer is named by its type, and a duplicate
+     The layer itself is added to the document, which keeps it alive; it cannot
+     be modified afterwards (see [linpipe.Layer][]). An unnamed layer is named by its type, and a duplicate
      name is made unique by appending `_2`, `_3`, ...
 
      The layer can reference only layers already in the document; therefore,
@@ -59,7 +59,7 @@ class Document {
          a literal colon is written as `::`. When empty, the latest layer is returned.
 
      Returns:
-       the latest layer matching all the selectors, which must not be modified.
+       the latest layer matching all the selectors.
 
      Raises:
        LinPipeError: if no layer matches the selectors, or if the selectors are invalid.*/

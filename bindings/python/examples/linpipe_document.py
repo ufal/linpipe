@@ -15,20 +15,20 @@ import linpipe
 
 document = linpipe.Document()
 layer = linpipe.PlainTextLayer()
-layer.text = " ".join(sys.argv[1:]) or "Hello, world!"
+layer.set_text(" ".join(sys.argv[1:]) or "Hello, world!")
 added = document.add_layer(layer)
-print("Added layer text:", added.text, "- the added layer is the given one:", added == layer)
+print("Added layer text:", added.text(), "- the added layer is the given one:", added == layer)
 document.add_layer(linpipe.PlainTextLayer())
-print("Layer names:", [item.name for item in document.layers()])
+print("Layer names:", [item.name() for item in document.layers()])
 
 text = document.get_layer("name=plain_text")
 assert isinstance(text, linpipe.PlainTextLayer)
-print("Text of the first layer:", text.text)
-print("Latest layer name:", document.get_layer().name)
+print("Text of the first layer:", text.text())
+print("Latest layer name:", document.get_layer().name())
 view = document.create_view("plain_text:layer_name=plain_text")
 assert isinstance(view, linpipe.PlainTextView)
 print("Text from a view of the first layer:", view.text())
-print("Removed layer name:", document.del_layer("name=plain_text_2").name)
+print("Removed layer name:", document.del_layer("name=plain_text_2").name())
 
 document.set_metadata_key("title", "Hello")
 document.set_metadata_key_json("authors", '["Alice", "Bob"]')
