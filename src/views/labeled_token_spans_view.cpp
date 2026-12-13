@@ -18,8 +18,8 @@ bool LabeledTokenSpansView::matches_selector(const Selector& selector) const {
   return View::matches_selector(selector);
 }
 
-std::unique_ptr<Layer> LabeledTokenSpansView::to_layer() const {
-  auto labeled = std::make_unique<LabeledTokenSpansLayer>(layer().name, recreate(token_spans_view()), tagset());
+Ref<Layer> LabeledTokenSpansView::to_layer() const {
+  auto labeled = make_ref<LabeledTokenSpansLayer>(layer().name, recreate(token_spans_view()), tagset());
   for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_spans()); i++) labeled->add_label(label(i));
   return with_layer_metadata(std::move(labeled));
 }

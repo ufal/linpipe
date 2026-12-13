@@ -18,14 +18,14 @@ class PlainTextLayer : public TypedLayer<PlainTextLayer> {
  public:
   static constexpr std::string_view TYPE = "plain_text";
 
-  explicit PlainTextLayer(std::string_view name = {}) : TypedLayer(name.empty() ? TYPE : name) {}
-
   Json to_json() const override;
   std::string to_html() const override;
 
   std::string text;
 
  protected:
+  explicit PlainTextLayer(std::string_view name = {}) : TypedLayer(name.empty() ? TYPE : name) {}
+
   void from_json(Json& json, const Document* document) override;
 
   static std::span<const ViewProvider> provided_views();

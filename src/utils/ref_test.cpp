@@ -16,7 +16,7 @@ namespace {
 
 class Shape : public RefCounted<Shape> {
  public:
-  ~Shape() override { shapes--; }
+  virtual ~Shape() { shapes--; }
 
   static inline int shapes = 0;
   std::string name;

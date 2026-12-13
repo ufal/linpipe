@@ -16,7 +16,7 @@ namespace linpipe {
 
 class Corpus {
  public:
-  std::vector<std::unique_ptr<Document>> documents;
+  std::vector<Ref<Document>> documents;
 };
 
 } // namespace linpipe

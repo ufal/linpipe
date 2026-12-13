@@ -14,19 +14,26 @@
 
 namespace linpipe {
 
-const Layer& Document::append_layer(std::unique_ptr<Layer> layer) {
+Document::~Document() {
+  for (auto& layer : layers_) layer->document_ = nullptr;
+}
+
+const Layer& Document::append_layer(Ref<Layer> layer) {
   if (!layer)
     throw LinPipeError("Cannot add a null layer to a document");
+  if (layer->document_)
+    throw LinPipeError("Cannot add the layer '{}:name={}' already in {} document", layer->type(), layer->name,
+                       layer->document_ == this ? "this" : "another");
 
   for (const Layer* reference : layer->references())
-    if (std::ranges::none_of(layers_, [reference](const std::unique_ptr<Layer>& layer) { return layer.get() == reference; }))
+    if (std::ranges::none_of(layers_, [reference](const Ref<Layer>& layer) { return layer.get() == reference; }))
       throw LinPipeError("Cannot add the layer '{}:name={}' referencing a layer not in the document", layer->type(), layer->name);
 
   if (layer->name.empty())
     layer->name = layer->type();
 
   auto has_name = [this](std::string_view name) {
-    return std::ranges::any_of(layers_, [name](const std::unique_ptr<Layer>& layer) { return layer->name == name; });
+    return std::ranges::any_of(layers_, [name](const Ref<Layer>& layer) { return layer->name == name; });
   };
   if (has_name(layer->name)) {
     int suffix = 2;
@@ -35,13 +42,14 @@ const Layer& Document::append_layer(std::unique_ptr<Layer> layer) {
     layer->name = fmt::format("{}_{}", layer->name, suffix);
   }
 
+  layer->document_ = this;
   layers_.push_back(std::move(layer));
   return *layers_.back();
 }
 
 const Layer* Document::get_layer(std::span<const Selector> selectors, bool throw_on_error) const {
   auto latest_layers = layers_ | std::views::reverse;
-  auto layer = std::ranges::find_if(latest_layers, [selectors](const std::unique_ptr<Layer>& layer) {
+  auto layer = std::ranges::find_if(latest_layers, [selectors](const Ref<Layer>& layer) {
     return layer->matches(selectors);
   });
   if (layer != latest_layers.end()) return layer->get();
@@ -49,8 +57,8 @@ const Layer* Document::get_layer(std::span<const Selector> selectors, bool throw
   throw LinPipeError("No layer of the document matches the selectors '{}'", selectors);
 }
 
-std::unique_ptr<Layer> Document::del_layer(std::span<const Selector> selectors) {
-  auto matches = [selectors](const std::unique_ptr<Layer>& layer) { return layer->matches(selectors); };
+Ref<Layer> Document::del_layer(std::span<const Selector> selectors) {
+  auto matches = [selectors](const Ref<Layer>& layer) { return layer->matches(selectors); };
   auto layer = std::ranges::find_if(layers_, matches);
   if (layer == layers_.end())
     throw LinPipeError("No layer of the document matches the selectors '{}'", selectors);
@@ -63,6 +71,7 @@ std::unique_ptr<Layer> Document::del_layer(std::span<const Selector> selectors) 
 
   auto deleted = std::move(*layer);
   layers_.erase(layer);
+  deleted->document_ = nullptr;
   return deleted;
 }
 
@@ -71,7 +80,7 @@ std::unique_ptr<View> Document::create_view(std::span<const Selector> selectors,
 
   for (const auto& layer : layers_ | std::views::reverse)
     if (layer->matches(layer_selectors))
-      if (auto view = layer->create_view(view_selectors, this, false))
+      if (auto view = layer->create_view(view_selectors, false))
         return view;
 
   if (!throw_on_error) return nullptr;

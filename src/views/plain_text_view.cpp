@@ -12,8 +12,8 @@
 
 namespace linpipe {
 
-std::unique_ptr<Layer> PlainTextView::to_layer() const {
-  auto plain_text = std::make_unique<PlainTextLayer>(layer().name);
+Ref<Layer> PlainTextView::to_layer() const {
+  auto plain_text = make_ref<PlainTextLayer>(layer().name);
   plain_text->text = text();
   return with_layer_metadata(std::move(plain_text));
 }

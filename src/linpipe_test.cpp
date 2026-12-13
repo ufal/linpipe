@@ -10,6 +10,8 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <lib/doctest/doctest.h>
 
+#include "core/document.h"
+#include "core/layer.h"
 #include "utils/env_utf8.h"
 
 int main(int argc, char* argv[]) {
@@ -17,5 +19,14 @@ int main(int argc, char* argv[]) {
   if (!linpipe::getenv_utf8("LINPIPE_LOG_LEVEL"))
     linpipe::logging_progress = false;
 
-  return doctest::Context(argc, argv).run();
+  int result = doctest::Context(argc, argv).run();
+
+  // All layers and documents must have been freed.
+  auto layers = linpipe::Layer::live_objects(), documents = linpipe::Document::live_objects();
+  if (layers || documents) {
+    std::cerr << "The tests leaked " << layers << " layers and " << documents << " documents" << std::endl;
+    if (!result) result = 1;
+  }
+
+  return result;
 }

@@ -17,13 +17,17 @@
 
 namespace linpipe {
 
-// A document is a sequence of layers with unique names, from the oldest to the latest.
-class Document {
+// A document is a sequence of layers with unique names, from the oldest to the latest. It is reference-counted
+// and created by make_ref.
+class Document : public RefCounted<Document> {
  public:
+  virtual ~Document();
+
   // Adds the layer, naming it by its type if unnamed and suffixing a duplicate name by _2, _3, ...
-  // The layer can reference only layers already in the document, and it cannot be modified once added.
+  // The layer must not be in any document, it can reference only layers already in this document,
+  // and it cannot be modified once added.
   template<std::derived_from<Layer> T>
-  const T& add_layer(std::unique_ptr<T> layer);
+  const T& add_layer(Ref<T> layer);
 
   // The latest layer matching all the selectors; if there is none, throws or returns nullptr.
   const Layer* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true) const;
@@ -31,10 +35,11 @@ class Document {
   template<std::derived_from<Layer> T>
   const T* get_layer(std::span<const Selector> selectors = {}, bool throw_on_error = true) const;
 
-  // Removes and returns the single layer matching all the selectors, which must not be referenced by other layers.
-  std::unique_ptr<Layer> del_layer(std::span<const Selector> selectors);
+  // Removes and returns the single layer matching all the selectors, which must not be referenced by other layers;
+  // the layer is then not in any document.
+  Ref<Layer> del_layer(std::span<const Selector> selectors);
 
-  const std::vector<std::unique_ptr<Layer>>& layers() const { return layers_; }
+  const std::vector<Ref<Layer>>& layers() const { return layers_; }
 
   // The first view matching the view selectors, created from the latest layer matching the layer selectors and
   // providing such a view; the selectors with a key starting with "layer_" are layer selectors (without
@@ -53,15 +58,18 @@ class Document {
   Json& set_metadata_key(std::string_view key, Json value);
   bool del_metadata_key(std::string_view key);
 
- private:
-  const Layer& append_layer(std::unique_ptr<Layer> layer);
+ protected:
+  Document() = default;
 
-  std::vector<std::unique_ptr<Layer>> layers_;
+ private:
+  const Layer& append_layer(Ref<Layer> layer);
+
+  std::vector<Ref<Layer>> layers_;
   Json metadata_ = Json::object();
 };
 
 template<std::derived_from<Layer> T>
-const T& Document::add_layer(std::unique_ptr<T> layer) {
+const T& Document::add_layer(Ref<T> layer) {
   return static_cast<const T&>(append_layer(std::move(layer)));
 }
 

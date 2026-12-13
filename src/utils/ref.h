@@ -20,9 +20,9 @@ template<typename T>
 class Ref;
 
 // A base of the intrusively reference-counted objects of the hierarchy rooted at Root, which must derive from it
-// directly. The objects should have protected constructors, so that they can be created only by make_ref; they
-// are deleted when the last Ref to them is destroyed, and they cannot be copied or moved. The number of live
-// objects of the hierarchy is tracked, without any contention among threads.
+// directly and have a virtual destructor. The objects should have protected constructors, so that they can be
+// created only by make_ref; they are deleted when the last Ref to them is destroyed, and they cannot be copied
+// or moved. The number of live objects of the hierarchy is tracked, without any contention among threads.
 template<typename Root>
 class RefCounted {
  public:
@@ -30,10 +30,12 @@ class RefCounted {
   RefCounted(RefCounted&&) = delete;
   RefCounted& operator=(const RefCounted&) = delete;
   RefCounted& operator=(RefCounted&&) = delete;
-  virtual ~RefCounted() { ShardedCounter<RefCounted>::add(-1); }
 
   // The number of live objects of the hierarchy; it is exact when no objects are created or destroyed concurrently.
   static ptrdiff_t live_objects() { return ShardedCounter<RefCounted>::value(); }
+
+ protected:
+  ~RefCounted() { ShardedCounter<RefCounted>::add(-1); }
 
  private:
   RefCounted() noexcept { ShardedCounter<RefCounted>::add(1); }
@@ -45,7 +47,8 @@ class RefCounted {
     ref_count_.fetch_add(1, std::memory_order_relaxed);
   }
   void ref_release() const noexcept {
-    if (ref_count_.fetch_sub(1, std::memory_order_acq_rel) == 1) delete this;
+    static_assert(std::has_virtual_destructor_v<Root>, "The root of RefCounted hierarchy must have a virtual destructor");
+    if (ref_count_.fetch_sub(1, std::memory_order_acq_rel) == 1) delete static_cast<const Root*>(this);
   }
 
   // Every object is born with a single reference, which is adopted by make_ref.

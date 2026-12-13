@@ -19,8 +19,8 @@ bool LabeledTokensView::matches_selector(const Selector& selector) const {
   return View::matches_selector(selector);
 }
 
-std::unique_ptr<Layer> LabeledTokensView::to_layer() const {
-  auto labeled = std::make_unique<LabeledTokensLayer>(layer().name, recreate(tokens_view()), tagset(), span_encoding());
+Ref<Layer> LabeledTokensView::to_layer() const {
+  auto labeled = make_ref<LabeledTokensLayer>(layer().name, recreate(tokens_view()), tagset(), span_encoding());
   for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_tokens()); i++) labeled->add_label(label(i));
   return with_layer_metadata(std::move(labeled));
 }
