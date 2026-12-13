@@ -52,9 +52,9 @@ static void* linpipe_vector_element(PyObject* element, swig_type_info* type, con
 %typemap(in, numinputs=0, noblock=1) PyObject** LINPIPE_SELF { $1 = &$self; }
 
 // The part common to all vectors.
-%define %_linpipe_python_vector(Vector, Name, Type, PyType, Doc)
-%ignore Vector::vector();
-%feature("compactdefaultargs") Vector::vector;
+%define %_linpipe_python_vector(Vector, Constructor, Name, Type, PyType, Doc)
+%ignore Vector::Constructor();
+%feature("compactdefaultargs") Vector::Constructor;
 %catches(std::out_of_range) Vector::__delitem__;
 %catches(std::out_of_range) Vector::__getitem__;
 %catches(std::out_of_range) Vector::__setitem__;
@@ -154,11 +154,7 @@ Returns:
 #@signature Name.__setitem__(index: "int", value: "PyType") -> "None"
 %}
 %extend Vector {
-  size_t __len__() const { return $self->size(); }
   PyObject* __iter__(PyObject** LINPIPE_SELF) { return PySeqIter_New(*LINPIPE_SELF); }
-  void __delitem__(long long index) { $self->erase($self->begin() + linpipe_vector_index(index, $self->size())); }
-  // Python deletes items using the mp_ass_subscript slot without a value.
-  void __setitem__(long long index) { $self->erase($self->begin() + linpipe_vector_index(index, $self->size())); }
 }
 %enddef
 
@@ -172,7 +168,7 @@ Returns:
 %traits_swigtype(Type);
 %fragment(SWIG_Traits_frag(Type));
 %ignore std::vector<Type>::vector(const std::vector<Type>&);
-%_linpipe_python_vector(std::vector<Type>, Name, Type, PyType, Doc)
+%_linpipe_python_vector(std::vector<Type>, vector, Name, Type, PyType, Doc)
 %feature("docstring") std::vector<Type>::vector %{Create a new Name, optionally containing copies of the given values.
 
 Args:
@@ -213,6 +209,10 @@ Args:
 Raises:
   IndexError: if the index is out of range.%}
 %extend std::vector<Type> {
+  size_t __len__() const { return $self->size(); }
+  void __delitem__(long long index) { $self->erase($self->begin() + linpipe_vector_index(index, $self->size())); }
+  // Python deletes items using the mp_ass_subscript slot without a value.
+  void __setitem__(long long index) { $self->erase($self->begin() + linpipe_vector_index(index, $self->size())); }
   vector(PyObject* values = nullptr) {
     LinPipePythonItems items(values);
     auto vector = std::make_unique<std::vector<Type>>();
@@ -230,136 +230,108 @@ Raises:
 }
 %enddef
 
-%define LINPIPE_PTR_VECTOR_CUSTOMIZE(Name, Type, Doc)
+%define LINPIPE_REF_VECTOR_CUSTOMIZE(Name, Type, Doc)
 %traits_swigtype(Type);
 %fragment(SWIG_Traits_frag(Type));
-%ignore std::vector<const Type*>::vector(const std::vector<const Type*>&);
-%_linpipe_python_vector(std::vector<const Type*>, Name, Type, Type, Doc)
-%feature("docstring") std::vector<const Type*>::vector %{Create a new Name, optionally containing references to the given values.
-
-The given values are stored as references, so they must outlive the vector.
+%_linpipe_python_vector(RefVectorHandle<Type>, RefVectorHandle, Name, Type, Type, Doc)
+%feature("docstring") RefVectorHandle<Type>::RefVectorHandle %{Create a new Name, optionally containing references to the given objects.
 
 Args:
-  values: the values to reference.%}
-%feature("docstring") std::vector<const Type*>::__setitem__ %{Replace the element at the given index by a reference to the given value.
+  values: the objects to reference.%}
+%feature("docstring") RefVectorHandle<Type>::__setitem__ %{Replace the element at the given index by a reference to the given object.
 
-Negative indices count from the end. The given value is stored as a reference,
-so it must outlive the vector.
+Negative indices count from the end.
 
 Args:
   index: the index of the element.
-  value: the value to reference.
+  value: the object to reference.
 
 Raises:
-  IndexError: if the index is out of range.%}
-%feature("docstring") std::vector<const Type*>::insert %{Insert a reference to the given value before the element at the given index.
+  IndexError: if the index is out of range.
+  LinPipeError: if the vector is read-only.%}
+%feature("docstring") RefVectorHandle<Type>::__delitem__ %{Remove the element at the given index.
+
+Negative indices count from the end.
+
+Args:
+  index: the index of the element.
+
+Raises:
+  IndexError: if the index is out of range.
+  LinPipeError: if the vector is read-only.%}
+%feature("docstring") RefVectorHandle<Type>::clear %{Remove all elements.
+
+Raises:
+  LinPipeError: if the vector is read-only.%}
+%feature("docstring") RefVectorHandle<Type>::erase %{Remove the element at the given index.
+
+Negative indices count from the end.
+
+Args:
+  index: the index of the element.
+
+Raises:
+  IndexError: if the index is out of range.
+  LinPipeError: if the vector is read-only.%}
+%feature("docstring") RefVectorHandle<Type>::insert %{Insert a reference to the given object before the element at the given index.
 
 Negative indices count from the end; the index may also be equal to the number
-of elements, which appends the reference. The given value is stored as
-a reference, so it must outlive the vector.
+of elements, which appends the reference.
 
 Args:
   index: the index of the new element.
-  value: the value to reference.
+  value: the object to reference.
 
 Raises:
-  IndexError: if the index is out of range.%}
-%feature("docstring") std::vector<const Type*>::push_back %{Append a reference to the given value.
+  IndexError: if the index is out of range.
+  LinPipeError: if the vector is read-only.%}
+%feature("docstring") RefVectorHandle<Type>::pop_back %{Remove the last element.
 
-The given value is stored as a reference, so it must outlive the vector.
+Raises:
+  IndexError: if there are no elements.
+  LinPipeError: if the vector is read-only.%}
+%feature("docstring") RefVectorHandle<Type>::push_back %{Append a reference to the given object.
 
 Args:
-  value: the value to reference.%}
-%feature("docstring") std::vector<const Type*>::set %{Replace the element at the given index by a reference to the given value.
+  value: the object to reference.
 
-Negative indices count from the end. The given value is stored as a reference,
-so it must outlive the vector.
+Raises:
+  LinPipeError: if the vector is read-only.%}
+%feature("docstring") RefVectorHandle<Type>::set %{Replace the element at the given index by a reference to the given object.
+
+Negative indices count from the end.
 
 Args:
   index: the index of the element.
-  value: the value to reference.
+  value: the object to reference.
 
 Raises:
-  IndexError: if the index is out of range.%}
-%extend std::vector<const Type*> {
-  vector(PyObject* values = nullptr) {
+  IndexError: if the index is out of range.
+  LinPipeError: if the vector is read-only.%}
+%extend RefVectorHandle<Type> {
+  RefVectorHandle(PyObject* values = nullptr) {
     LinPipePythonItems items(values);
-    auto vector = std::make_unique<std::vector<const Type*>>();
+    std::vector<Ref<Type>> elements;
     for (PyObject* item : items.items())
-      vector->push_back(static_cast<const Type*>(linpipe_vector_element(item, swig::type_info<Type>(), #Name, #Type)));
-    return vector.release();
+      elements.emplace_back(static_cast<Type*>(linpipe_vector_element(item, swig::type_info<Type>(), #Name, #Type)));
+    return new RefVectorHandle<Type>(std::move(elements));
   }
-  const Type& __getitem__(long long index) const { return *(*$self)[%_linpipe_python_vector_index(index)]; }
-  void __setitem__(long long index, const Type& value) { (*$self)[linpipe_vector_index(index, $self->size())] = &value; }
-}
-%enddef
-
-%define LINPIPE_UNIQUE_PTR_VECTOR_CUSTOMIZE(Name, Type, Doc)
-%traits_swigtype(Type);
-%fragment(SWIG_Traits_frag(Type));
-%_linpipe_python_vector(std::vector<std::unique_ptr<Type>>, Name, Type, Type, Doc)
-%feature("docstring") std::vector<std::unique_ptr<Type>>::vector %{Create a new Name, optionally moving the given values to its elements.
-
-The given values are moved to newly allocated elements, and are reset to the
-state of newly constructed objects.
-
-Args:
-  values: the values to move.%}
-%feature("docstring") std::vector<std::unique_ptr<Type>>::__setitem__ %{Replace the element at the given index by moving the given value to it.
-
-Negative indices count from the end. The given value is moved to a newly
-allocated element, and is reset to the state of a newly constructed object.
-
-Args:
-  index: the index of the element.
-  value: the value to move.
-
-Raises:
-  IndexError: if the index is out of range.%}
-%feature("docstring") std::vector<std::unique_ptr<Type>>::insert %{Insert a new element before the element at the given index by moving the given value to it.
-
-Negative indices count from the end; the index may also be equal to the number
-of elements, which appends the element. The given value is moved to a newly
-allocated element, and is reset to the state of a newly constructed object.
-
-Args:
-  index: the index of the new element.
-  value: the value to move.
-
-Raises:
-  IndexError: if the index is out of range.%}
-%feature("docstring") std::vector<std::unique_ptr<Type>>::push_back %{Append a new element by moving the given value to it.
-
-The given value is moved to a newly allocated element, and is reset to the state
-of a newly constructed object.
-
-Args:
-  value: the value to move.%}
-%feature("docstring") std::vector<std::unique_ptr<Type>>::set %{Replace the element at the given index by moving the given value to it.
-
-Negative indices count from the end. The given value is moved to a newly
-allocated element, and is reset to the state of a newly constructed object.
-
-Args:
-  index: the index of the element.
-  value: the value to move.
-
-Raises:
-  IndexError: if the index is out of range.%}
-%extend std::vector<std::unique_ptr<Type>> {
-  vector(PyObject* values = nullptr) {
-    LinPipePythonItems items(values);
-    std::vector<Type*> elements;
-    for (PyObject* item : items.items())
-      elements.push_back(static_cast<Type*>(linpipe_vector_element(item, swig::type_info<Type>(), #Name, #Type)));
-    auto vector = std::make_unique<std::vector<std::unique_ptr<Type>>>();
-    for (Type* element : elements) vector->push_back(linpipe_vector_move_to_unique(*element));
-    return vector.release();
+  size_t __len__() const { return $self->elements().size(); }
+  void __delitem__(long long index) {
+    auto& elements = $self->mutable_elements();
+    elements.erase(elements.begin() + linpipe_vector_index(index, elements.size()));
   }
-  Type& __getitem__(long long index) const { return *(*$self)[%_linpipe_python_vector_index(index)]; }
+  // Python deletes items using the mp_ass_subscript slot without a value.
+  void __setitem__(long long index) {
+    auto& elements = $self->mutable_elements();
+    elements.erase(elements.begin() + linpipe_vector_index(index, elements.size()));
+  }
+  Type& __getitem__(long long index) const {
+    return *$self->elements()[index < 0 ? throw std::out_of_range("index out of range") : linpipe_vector_index(index, $self->elements().size())];
+  }
   void __setitem__(long long index, Type& value) {
-    size_t i = linpipe_vector_index(index, $self->size());
-    (*$self)[i] = linpipe_vector_move_to_unique(value);
+    auto& elements = $self->mutable_elements();
+    elements[linpipe_vector_index(index, elements.size())] = Ref<Type>(&value);
   }
 }
 %enddef

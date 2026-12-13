@@ -1,8 +1,8 @@
 # Layers
 
-A [vector of uniquely-owned objects](vector.md#vectors-of-uniquely-owned-objects)
-storing layers; inserting a layer moves it to the vector, and the elements are
-returned as references.
+A [vector of references](vector.md#vectors-of-references) to layers, which keeps
+the layers alive. The one returned by [Document.layers][linpipe.Document.layers]
+is read-only, throwing an exception when modified.
 
 ::: linpipe.Layers
     options:

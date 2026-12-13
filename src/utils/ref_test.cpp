@@ -99,6 +99,18 @@ TEST_CASE("Ref") {
     CHECK(shared->radius == 2);
   }
 
+  SUBCASE("releases and adopts references") {
+    auto circle = make_ref<Circle>(3);
+    Circle* raw = Ref<Circle>(circle).release();
+    circle.reset();
+    CHECK(Circle::circles == 1);
+
+    Ref<Shape> adopted = Ref<Shape>::adopt(raw);
+    CHECK(adopted->name == "circle");
+    adopted.reset();
+    CHECK(Circle::circles == 0);
+  }
+
   SUBCASE("handles null references and self-assignment") {
     Ref<Shape> empty;
     CHECK(empty == nullptr);

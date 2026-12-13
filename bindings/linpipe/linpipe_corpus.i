@@ -11,14 +11,27 @@
 #include "core/corpus.h"
 %}
 
+%{
+static RefVectorHandle<Document>* Corpus_documents_get(Corpus* corpus) {
+  return new RefVectorHandle<Document>(RefVectorHandle<Document>::borrow(corpus->documents, false));
+}
+%}
+%newobject Corpus::documents;
+
 /**
- A corpus, i.e., a sequence of documents.*/
+ A corpus, i.e., a sequence of documents, which it keeps alive.*/
 class Corpus {
  public:
-  /// Create an empty corpus.
-  Corpus();
+  %extend {
+    /// Create an empty corpus.
+    Corpus() { return make_ref<Corpus>().release(); }
 
-  %immutable documents;
-  /// The documents of the corpus.
-  std::vector<std::unique_ptr<Document>> documents;
+    %immutable documents;
+    /**
+     The documents of the corpus.
+
+     It is the vector of the corpus itself, so it reflects later changes of the
+     corpus, its changes modify the corpus, and the corpus must outlive it.*/
+    RefVectorHandle<Document> documents;
+  }
 };

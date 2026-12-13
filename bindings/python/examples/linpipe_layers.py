@@ -28,7 +28,7 @@ copy = linpipe.Layer.create_from_json(layer.to_json())
 print("Layer recreated from JSON has class", type(copy).__name__, "and model", copy.model,
       "and license", copy.license, "and timestamp", copy.timestamp)
 
-# Layers referring to other layers must be added to a document first, so that their views stay valid.
+# Layers referring to other layers can be added only to the document of the referenced layers.
 document = linpipe.Document()
 text = document.add_layer(layer)
 tokens = linpipe.TokensLayer("words", text.create_view("plain_text"))

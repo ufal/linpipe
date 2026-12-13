@@ -17,33 +17,36 @@
 /**
  A document, i.e., a sequence of layers with unique names, from the oldest to the latest.
 
+ The document keeps its layers alive, and a layer can be in at most one document.
  The document also contains metadata, which are a JSON object.*/
 class Document {
  public:
-  /// Create an empty document without layers and metadata.
-  Document();
+  %extend {
+    /// Create an empty document without layers and metadata.
+    Document() { return make_ref<Document>().release(); }
+  }
 
   %extend {
     /**
      Add the given layer to the document.
 
-     The layer is moved to the document, resetting the given layer to the state
-     of a newly created layer. An unnamed layer is named by its type, and
-     a duplicate name is made unique by appending `_2`, `_3`, ...
+     The layer itself is added to the document, which keeps it alive; it must not
+     be modified afterwards. An unnamed layer is named by its type, and a duplicate
+     name is made unique by appending `_2`, `_3`, ...
 
      The layer can reference only layers already in the document; therefore,
-     the referenced layers must be added first, and the references must be set
-     to the layers returned by this method, not to the original layers.
+     the referenced layers must be added first.
 
      Args:
        layer: the layer to add.
 
      Returns:
-       a reference to the added layer, which is owned by the document and must not be modified.
+       the added layer, i.e., the given one.
 
      Raises:
-       LinPipeError: if the layer references a layer not in the document.*/
-    const Layer& add_layer(Layer& layer) { return $self->add_layer(layer.move_to_unique()); }
+       LinPipeError: if the layer is already in a document, or if it references
+         a layer not in the document.*/
+    const Layer& add_layer(Layer& layer) { return $self->add_layer(Ref<Layer>(&layer)); }
   }
 
   LINPIPE_PYI_SIGNATURE(Document.get_layer(selectors: "str"=""))
@@ -56,14 +59,13 @@ class Document {
          a literal colon is written as `::`. When empty, the latest layer is returned.
 
      Returns:
-       a reference to the latest layer matching all the selectors, which must not be modified.
+       the latest layer matching all the selectors, which must not be modified.
 
      Raises:
        LinPipeError: if no layer matches the selectors, or if the selectors are invalid.*/
     const Layer& get_layer(LINPIPE_STRING_VIEW selectors = "") { return *$self->get_layer(parse_selectors(selectors)); }
   }
 
-  %newobject del_layer;
   %extend {
     /**
      Remove the single layer matching the given selectors from the document.
@@ -73,26 +75,27 @@ class Document {
          a literal colon is written as `::`.
 
      Returns:
-       the removed layer.
+       the removed layer, which is no longer in any document and can be modified.
 
      Raises:
        LinPipeError: if no layer or multiple layers match the selectors, if the selectors are invalid,
          or if the matching layer is referenced by another layer.*/
-    Layer* del_layer(LINPIPE_STRING_VIEW selectors) { return $self->del_layer(parse_selectors(selectors)).release(); }
+    Ref<Layer> del_layer(LINPIPE_STRING_VIEW selectors) { return $self->del_layer(parse_selectors(selectors)); }
   }
 
-  /**
-   Return the layers of the document, from the oldest to the latest.
-
-   The returned vector is meant for reading; layers should be added using
-   [linpipe.Document.add_layer][] and removed using [linpipe.Document.del_layer][].
-
-   Returns:
-     a reference to the layers of the document.*/
-  const std::vector<std::unique_ptr<Layer>>& layers() const;
-
-  %newobject create_view;
   %extend {
+    /**
+     Return the layers of the document, from the oldest to the latest.
+
+     The returned vector is the read-only vector of the document, which reflects
+     later changes of the document, and the document must outlive it; layers are
+     added using [linpipe.Document.add_layer][] and removed using
+     [linpipe.Document.del_layer][].
+
+     Returns:
+       the read-only vector of the layers of the document.*/
+    RefVectorHandle<Layer> layers() const { return RefVectorHandle<Layer>::borrow($self->layers(), true); }
+
     /**
      Create a view matching the given selectors from the latest suitable layer.
 
@@ -103,7 +106,7 @@ class Document {
      such a view; a view may accept any value of some selector keys (e.g., `ref`)
      and interpret it itself using the document.
 
-     The view refers to the layer, so the document must outlive it.
+     The view keeps its layer alive.
 
      Args:
        selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;
@@ -114,7 +117,7 @@ class Document {
 
      Raises:
        LinPipeError: if no layer provides a matching view, or if the selectors are invalid.*/
-    View* create_view(LINPIPE_STRING_VIEW selectors) const { return $self->create_view(parse_selectors(selectors)).release(); }
+    Ref<View> create_view(LINPIPE_STRING_VIEW selectors) const { return $self->create_view(parse_selectors(selectors)); }
   }
 
   %extend {

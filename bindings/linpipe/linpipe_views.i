@@ -9,6 +9,13 @@
 
 %{
 #include "core/view.h"
+
+// The references of a layer or a view, as a new vector of references.
+static RefVectorHandle<Layer> linpipe_layer_references(const std::vector<const Layer*>& references) {
+  std::vector<Ref<Layer>> elements;
+  for (const Layer* reference : references) elements.emplace_back(const_cast<Layer*>(reference));
+  return RefVectorHandle<Layer>(std::move(elements));
+}
 #include "views/labeled_token_spans_view.h"
 #include "views/labeled_tokens_view.h"
 #include "views/plain_text_view.h"
@@ -20,8 +27,7 @@
  A base class of all LinPipe views.
 
  A view provides access to the data of the layer it was created from
- (see [linpipe.Layer.create_view][]); it refers to the layer, so the layer
- must outlive it.*/
+ (see [linpipe.Layer.create_view][]); it keeps the layer alive.*/
 class View {
  public:
   /**
@@ -35,20 +41,21 @@ class View {
    Return the layer the view was created from.
 
    Returns:
-     a reference to the layer the view provides access to, which must not be modified.*/
+     the layer the view provides access to, which must not be modified.*/
   const Layer& layer() const;
 
-  /**
-   Return the layers the view refers to directly.
+  %extend {
+    /**
+     Return the layers the view refers to directly.
 
-   The referenced layers are the layer of the view and any other layers the view
-   depends on that are not referenced by its layer; the layers referenced by these
-   layers are not included. They are layers of the same document, so the document
-   must outlive them.
+     The referenced layers are the layer of the view and any other layers the view
+     depends on that are not referenced by its layer; the layers referenced by these
+     layers are not included.
 
-   Returns:
-     the non-null referenced layers.*/
-  virtual std::vector<const Layer*> references() const;
+     Returns:
+       a new vector of the referenced layers.*/
+    RefVectorHandle<Layer> references() const { return linpipe_layer_references($self->references()); }
+  }
 
   %extend {
     /**
@@ -80,19 +87,17 @@ class View {
     bool matches(LINPIPE_STRING_VIEW selectors) const { return $self->matches(parse_selectors(selectors)); }
   }
 
-  %newobject to_layer;
   %extend {
     /**
      Create a new layer providing an equivalent view.
 
      The new layer has the name, model, license, and timestamp of [linpipe.View.layer][].
      It is a shallow copy: the views it refers to (e.g., [linpipe.TokensView.plain_text_view][])
-     are re-created from the same layers, which are not copied, so their document must
-     outlive the new layer.
+     are re-created from the same layers, which are not copied but kept alive by the new layer.
 
      Returns:
        a new standalone layer, whose views are equivalent to this view.*/
-    Layer* to_layer() const { return $self->to_layer().release(); }
+    Ref<Layer> to_layer() const { return $self->to_layer(); }
   }
 };
 
@@ -123,8 +128,7 @@ class TokensView : public View {
    Return the plain text view the tokens come from.
 
    Returns:
-     the plain text view the tokens come from, which is valid as long as the layer
-     of the view, or `None`.*/
+     the plain text view the tokens come from, or `None`.*/
   virtual const PlainTextView* plain_text_view() const = 0;
 
   /**
@@ -197,8 +201,7 @@ class LabeledTokensView : public View {
    Return the tokens view the labels belong to.
 
    Returns:
-     the tokens view the labels belong to, which is valid as long as the layer
-     of the view.
+     the tokens view the labels belong to.
 
    Raises:
      LinPipeError: if the layer has no tokens view, which happens only for
@@ -269,8 +272,7 @@ class TokenSpansView : public View {
    Return the tokens view the spans belong to.
 
    Returns:
-     the tokens view the spans belong to, which is valid as long as the layer
-     of the view.
+     the tokens view the spans belong to.
 
    Raises:
      LinPipeError: if the layer has no tokens view, which happens only for
@@ -324,8 +326,7 @@ class LabeledTokenSpansView : public View {
    Return the token spans view the labels belong to.
 
    Returns:
-     the token spans view the labels belong to, which is valid as long as the
-     layer of the view.
+     the token spans view the labels belong to.
 
    Raises:
      LinPipeError: if the layer has no token spans view, which happens only for

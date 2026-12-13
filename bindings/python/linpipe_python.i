@@ -51,4 +51,28 @@ static void linpipe_python_flush(const char* name) {
 
 %include "linpipe_python_vector.i"
 
+// Several Python objects can refer to the same reference-counted object, so
+// they compare equal and hash identically exactly when they refer to the same one.
+%{
+static bool linpipe_python_same(const void* object, PyObject* other, swig_type_info* descriptor) {
+  void* other_object = nullptr;
+  return SWIG_IsOK(SWIG_ConvertPtr(other, &other_object, descriptor, 0)) && other_object == object;
+}
+%}
+%define LINPIPE_REF_COUNTED_CUSTOMIZE(Base)
+%feature("kwargs", "0") Base::__eq__;
+%feature("kwargs", "0") Base::__ne__;
+%feature("python:compare", "Py_EQ") Base::__eq__;
+%feature("python:compare", "Py_NE") Base::__ne__;
+%feature("python:slot", "tp_hash", functype="hashfunc") Base::__hash__;
+%feature("docstring") Base::__eq__ "Return whether both objects are the same object, see [linpipe.Base.same_as][].";
+%feature("docstring") Base::__ne__ "Return whether the objects are not the same object, see [linpipe.Base.same_as][].";
+%feature("docstring") Base::__hash__ "Return a hash of the object identity, consistent with `==`.";
+%extend Base {
+  bool __eq__(PyObject* other) const { return linpipe_python_same($self, other, $descriptor(Base*)); }
+  bool __ne__(PyObject* other) const { return !linpipe_python_same($self, other, $descriptor(Base*)); }
+  long __hash__() const { return static_cast<long>((std::hash<const void*>{}($self) >> 4) & LONG_MAX); }
+}
+%enddef
+
 %include "../linpipe/linpipe.i"

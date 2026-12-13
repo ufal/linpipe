@@ -11,7 +11,7 @@ import cz.cuni.mff.ufal.linpipe.Document;
 import cz.cuni.mff.ufal.linpipe.LabeledTokenSpansLayer;
 import cz.cuni.mff.ufal.linpipe.LabeledTokensLayer;
 import cz.cuni.mff.ufal.linpipe.Layer;
-import cz.cuni.mff.ufal.linpipe.LayerReferences;
+import cz.cuni.mff.ufal.linpipe.Layers;
 import cz.cuni.mff.ufal.linpipe.LinPipeError;
 import cz.cuni.mff.ufal.linpipe.PlainTextLayer;
 import cz.cuni.mff.ufal.linpipe.PlainTextView;
@@ -43,7 +43,7 @@ class LinPipeLayers {
     System.out.println("Layer recreated from JSON has class " + copy.getClass().getSimpleName() + " and model " + copy.getModel()
                        + " and license " + copy.getLicense() + " and timestamp " + copy.getTimestamp());
 
-    // Layers referring to other layers must be added to a document first, so that their views stay valid.
+    // Layers referring to other layers can be added only to the document of the referenced layers.
     Document document = new Document();
     PlainTextLayer text = (PlainTextLayer) document.add_layer(layer);
     TokensLayer tokens = new TokensLayer("words", (PlainTextView) text.create_view("plain_text"));
@@ -82,7 +82,7 @@ class LinPipeLayers {
     for (long i = 0; i < labels.num_spans(); i++) spanLabels.add(labels.label(i));
     System.out.println("Span labels: " + spanLabels);
 
-    LayerReferences references = labels.references();
+    Layers references = labels.references();
     List<String> referenceNames = new ArrayList<>();
     for (long i = 0; i < references.size(); i++) referenceNames.add(references.get(i).getName());
     System.out.println("Layers referenced by the span labels: " + referenceNames);
