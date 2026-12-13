@@ -24,22 +24,17 @@ class Document;
 /**
  A base class of all LinPipe layers.
 
- A layer can reference earlier layers of the same document. The layer objects
- come in three kinds:
+ A layer can reference earlier layers of the same document, through views of
+ these layers, which keep them alive. A layer can be added to at most one
+ document; the layers of a document, e.g., the ones returned by
+ [linpipe.Document.get_layer][] or [linpipe.Layer.references][], must not be
+ modified.
 
- - standalone layers, created by the constructors, [linpipe.Layer.create][],
-   [linpipe.Layer.create_from_json][], or returned by [linpipe.Document.del_layer][],
-   which are owned by the object itself and can be modified;
- - layers of a document, returned by [linpipe.Document.add_layer][],
-   [linpipe.Document.get_layer][], and [linpipe.Document.layers][], which are owned
-   by the document, so the document must outlive them, and must not be modified;
- - referenced layers, returned by [linpipe.Layer.references][], which are owned by
-   the document of the referencing layer, so the document must outlive them, and
-   must not be modified.*/
+ Several objects can refer to the same layer; whether two objects refer to the
+ same layer can be checked by [linpipe.Layer.same_as][], or in Python also by `==`.*/
 class Layer {
  public:
   LINPIPE_PYI_SIGNATURE(Layer.create(type: "str", name: "str"=""))
-  %newobject create;
   %extend {
     /**
      Create a new layer of the given type.
@@ -50,17 +45,16 @@ class Layer {
 
      Returns:
        a new layer of the given type.*/
-    static Layer* create(LINPIPE_STRING_VIEW type, LINPIPE_STRING_VIEW name = "") { return Layer::create(type, name).release(); }
+    static Ref<Layer> create(LINPIPE_STRING_VIEW type, LINPIPE_STRING_VIEW name = "") { return Layer::create(type, name); }
   }
 
-  %newobject create_from_json;
   %extend {
     /**
      Create a new layer from its JSON representation.
 
      The references to other layers and their views are stored in the JSON using
-     layer names, which are resolved to the layers of the given document; the
-     document must therefore outlive the created layer.
+     layer names, which are resolved to the layers of the given document. The
+     created layer is not added to the document.
 
      Args:
        json: the JSON representation of the layer, as produced by [linpipe.Layer.to_json][].
@@ -72,38 +66,31 @@ class Layer {
 
      Raises:
        LinPipeError: if the JSON is invalid, or if a reference cannot be resolved.*/
-    static Layer* create_from_json(LINPIPE_STRING_VIEW json, const Document* document = nullptr) {
+    static Ref<Layer> create_from_json(LINPIPE_STRING_VIEW json, const Document* document = nullptr) {
       Json parsed = Json::parse(json);
-      return Layer::create_from_json(parsed, document).release();
+      return Layer::create_from_json(parsed, document);
     }
   }
 
-  %newobject create_view;
   %extend {
     /**
      Create a view of the layer matching the given selectors.
 
      The views of a layer are ordered from the most preferred one, and the first
      view matching the selectors that can be created is returned. A view may accept
-     any value of some selector keys (e.g., `ref`) and interpret it itself, possibly
-     using the given document. The view refers to the layer, so the layer must
-     outlive it.
+     any value of some selector keys (e.g., `ref`) and interpret it itself. The view
+     keeps the layer alive.
 
      Args:
        selectors: colon-separated `key=value` or `value` selectors, where a missing key means `type`;
          a literal colon is written as `::`.
-       document: the document of the layer, used by the views interpreting the selector values;
-         required only by the views that need it.
 
      Returns:
        the first view of the layer matching all the selectors.
 
      Raises:
-       LinPipeError: if no view matches the selectors, if the selectors are invalid, or if
-         a view requires a document that is not given.*/
-    View* create_view(LINPIPE_STRING_VIEW selectors, const Document* document = nullptr) const {
-      return $self->create_view(parse_selectors(selectors), document).release();
-    }
+       LinPipeError: if no view matches the selectors, or if the selectors are invalid.*/
+    Ref<View> create_view(LINPIPE_STRING_VIEW selectors) const { return $self->create_view(parse_selectors(selectors)); }
   }
 
   /**
@@ -122,17 +109,19 @@ class Layer {
   /// The creation time of the layer as an ISO 8601 date-time in UTC, e.g., 2026-01-01T12:00:00Z.
   std::string timestamp;
 
-  /**
-   Return the layers referenced directly by this layer.
+  %extend {
+    /**
+     Return the layers referenced directly by this layer.
 
-   The referenced layers are earlier layers of the same document, so the
-   document must outlive them. The layers referenced by these layers are not
-   included; they cannot be deleted from the document anyway, because the
-   layers referencing them directly must be deleted first.
+     The referenced layers are earlier layers of the same document. The layers
+     referenced by these layers are not included; they cannot be deleted from the
+     document anyway, because the layers referencing them directly must be deleted
+     first.
 
-   Returns:
-     the non-null referenced layers.*/
-  std::vector<const Layer*> references() const;
+     Returns:
+       a new vector of the referenced layers.*/
+    RefVectorHandle<Layer> references() const { return linpipe_layer_references($self->references()); }
+  }
 
   %extend {
     /**
@@ -177,12 +166,14 @@ class Layer {
 class PlainTextLayer : public Layer {
  public:
   LINPIPE_PYI_SIGNATURE(PlainTextLayer.__init__(name: "str"=""))
-  /**
-   Create an empty plain text layer.
+  %extend {
+    /**
+     Create an empty plain text layer.
 
-   Args:
-     name: the name of the layer; the layer type is used when empty.*/
-  explicit PlainTextLayer(LINPIPE_STRING_VIEW name = "");
+     Args:
+       name: the name of the layer; the layer type is used when empty.*/
+    PlainTextLayer(LINPIPE_STRING_VIEW name = "") { return make_ref<PlainTextLayer>(name).release(); }
+  }
 
   LINPIPE_STRING_VIEW type() const;
   std::string to_html() const;
@@ -212,11 +203,10 @@ class TokensLayer : public Layer {
      Args:
        name: the name of the layer; the layer type is used when empty.
        plain_text_view: the plain text view the tokens come from, if any; it must be
-         a view of a layer of the same document. The layer keeps its own copy of
-         the view, re-created from [linpipe.View.layer][] and [linpipe.View.selectors][].
+         a view of a layer of the same document, which the layer keeps alive.
          It can be set only in the constructor.*/
     TokensLayer(LINPIPE_STRING_VIEW name = "", const PlainTextView* plain_text_view = nullptr) {
-      return new TokensLayer(name, plain_text_view ? plain_text_view->layer().create_view<PlainTextView>(plain_text_view->selectors()) : nullptr);
+      return make_ref<TokensLayer>(name, Ref<PlainTextView>(const_cast<PlainTextView*>(plain_text_view))).release();
     }
   }
 
@@ -227,7 +217,7 @@ class TokensLayer : public Layer {
    Return the plain text view the tokens come from.
 
    Returns:
-     the plain text view the tokens come from, which is owned by the layer, or `None`.*/
+     the plain text view the tokens come from, or `None`.*/
   const PlainTextView* plain_text_view() const;
 
   /**
@@ -316,8 +306,7 @@ class LabeledTokensLayer : public Layer {
      Args:
        name: the name of the layer; the layer type is used when empty.
        tokens_view: the tokens view the labels belong to; it must be a view of
-         a layer of the same document. The layer keeps its own copy of the view,
-         re-created from [linpipe.View.layer][] and [linpipe.View.selectors][].
+         a layer of the same document, which the layer keeps alive.
        tagset: the tagset of the labels, empty when unknown.
        span_encoding: the span encoding of the labels, one of `NONE`, `IOB`,
          and `BIO`, matched case-insensitively.
@@ -326,8 +315,8 @@ class LabeledTokensLayer : public Layer {
        LinPipeError: if the span encoding is not supported.*/
     LabeledTokensLayer(LINPIPE_STRING_VIEW name, const TokensView& tokens_view, LINPIPE_STRING_VIEW tagset = "",
                        LINPIPE_STRING_VIEW span_encoding = "NONE") {
-      return new LabeledTokensLayer(name, tokens_view.layer().create_view<TokensView>(tokens_view.selectors()), tagset,
-                                    SpanEncoding::from_name(span_encoding));
+      return make_ref<LabeledTokensLayer>(name, Ref<TokensView>(const_cast<TokensView*>(&tokens_view)), tagset,
+                                          SpanEncoding::from_name(span_encoding)).release();
     }
   }
 
@@ -338,7 +327,7 @@ class LabeledTokensLayer : public Layer {
    Return the tokens view the labels belong to.
 
    Returns:
-     the tokens view the labels belong to, which is owned by the layer.
+     the tokens view the labels belong to.
 
    Raises:
      LinPipeError: if the layer has no tokens view, which happens only for
@@ -422,10 +411,9 @@ class TokenSpansLayer : public Layer {
      Args:
        name: the name of the layer; the layer type is used when empty.
        tokens_view: the tokens view the spans belong to; it must be a view of
-         a layer of the same document. The layer keeps its own copy of the view,
-         re-created from [linpipe.View.layer][] and [linpipe.View.selectors][].*/
+         a layer of the same document, which the layer keeps alive.*/
     TokenSpansLayer(LINPIPE_STRING_VIEW name, const TokensView& tokens_view) {
-      return new TokenSpansLayer(name, tokens_view.layer().create_view<TokensView>(tokens_view.selectors()));
+      return make_ref<TokenSpansLayer>(name, Ref<TokensView>(const_cast<TokensView*>(&tokens_view))).release();
     }
   }
 
@@ -436,7 +424,7 @@ class TokenSpansLayer : public Layer {
    Return the tokens view the spans belong to.
 
    Returns:
-     the tokens view the spans belong to, which is owned by the layer.
+     the tokens view the spans belong to.
 
    Raises:
      LinPipeError: if the layer has no tokens view, which happens only for
@@ -508,11 +496,10 @@ class LabeledTokenSpansLayer : public Layer {
      Args:
        name: the name of the layer; the layer type is used when empty.
        token_spans_view: the token spans view the labels belong to; it must be
-         a view of a layer of the same document. The layer keeps its own copy of
-         the view, re-created from [linpipe.View.layer][] and [linpipe.View.selectors][].
+         a view of a layer of the same document, which the layer keeps alive.
        tagset: the tagset of the labels, empty when unknown.*/
     LabeledTokenSpansLayer(LINPIPE_STRING_VIEW name, const TokenSpansView& token_spans_view, LINPIPE_STRING_VIEW tagset = "") {
-      return new LabeledTokenSpansLayer(name, token_spans_view.layer().create_view<TokenSpansView>(token_spans_view.selectors()), tagset);
+      return make_ref<LabeledTokenSpansLayer>(name, Ref<TokenSpansView>(const_cast<TokenSpansView*>(&token_spans_view)), tagset).release();
     }
   }
 
@@ -523,7 +510,7 @@ class LabeledTokenSpansLayer : public Layer {
    Return the token spans view the labels belong to.
 
    Returns:
-     the token spans view the labels belong to, which is owned by the layer.
+     the token spans view the labels belong to.
 
    Raises:
      LinPipeError: if the layer has no token spans view, which happens only for

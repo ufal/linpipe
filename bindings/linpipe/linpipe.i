@@ -65,25 +65,109 @@ static std::string linpipe_error_message() {
   }
 }
 
-// LINPIPE_FACTORY(Base, Types...) makes every function returning Base* or Base& return
-// the listed class whose TYPE equals the object's type(), or Base otherwise.
-// A language-specific interface file may define its own LINPIPE_FACTORY
-// before including this file; otherwise the generic version below is used,
-// which selects the wrapper type in C++ (Python, Perl, Ruby, PHP, Lua, ...).
-#ifndef LINPIPE_FACTORY
-%define %_linpipe_factory_descriptor(Type)
-    if ($1->type() == Type::TYPE) descriptor = $descriptor(Type*);
-%enddef
-%define LINPIPE_FACTORY(Base, Types...)
-%typemap(out) Base*, Base&, const Base*, const Base& {
-  swig_type_info* descriptor = $descriptor(Base*);
-  if ($1) {
-    %formacro(%_linpipe_factory_descriptor, Types)
-  }
-  %set_output(SWIG_NewPointerObj(%as_voidptr($1), descriptor, $owner | %newpointer_flags));
+// The reference-counted classes (documents, layers, views, ...) are never exposed
+// as borrowed pointers: every target-language object owns a reference to its
+// C++ object, which is released when the target-language object is destroyed.
+// Functions returning Ref<T> or a non-const T* hand over their reference (the
+// latter are the constructors returning make_ref<T>(...).release()); functions
+// returning a const T*, T&, or const T& acquire a new one.
+%{
+#include "utils/ref.h"
+
+// The pointer to return, owning a reference, from a function returning T& or a const T*/T&.
+template <class T>
+static T* linpipe_ref_acquire(const T* object) { return Ref<T>(const_cast<T*>(object)).release(); }
+// The pointer to return, owning the handed over reference, from a function returning a non-const T* or Ref<T>.
+template <class T>
+static T* linpipe_ref_handover(T* object) { return object; }
+template <class T>
+static T* linpipe_ref_handover(Ref<T>& object) { return object.release(); }
+template <class T>
+static T* linpipe_ref_handover(SwigValueWrapper<Ref<T>>& object) { return (&object)->release(); }
+%}
+template <class T> class Ref;
+
+// LINPIPE_REF_COUNTED(Type) wraps the reference-counted class Type, so that every
+// function returning Type*, Type&, or Ref<Type> returns an owning Type object.
+// LINPIPE_REF_COUNTED_HIERARCHY(Base, Types...) wraps the reference-counted class
+// Base and its listed descendants Types, so that every function returning Base*,
+// Base&, or Ref<Base> returns the listed class whose TYPE equals the object's
+// type(), or Base otherwise. The language-specific parts are the typemaps defined
+// by LINPIPE_REF_COUNTED_TYPEMAPS(Type) and LINPIPE_REF_COUNTED_FACTORY(Base, Types...),
+// which a language-specific interface file may define before including this file;
+// otherwise the generic versions below are used, which select the wrapper type in C++
+// (Python, Perl, Ruby, PHP, Lua, ...). A language-specific interface file may also
+// define LINPIPE_REF_COUNTED_CUSTOMIZE(Type) to add methods to Type.
+#ifndef LINPIPE_REF_COUNTED_TYPEMAPS
+%define LINPIPE_REF_COUNTED_TYPEMAPS(Type)
+%typemap(out) Type&, const Type*, const Type& {
+  %set_output(SWIG_NewPointerObj(%as_voidptr(linpipe_ref_acquire($1)), $descriptor(Type*), SWIG_POINTER_OWN | $owner | %newpointer_flags));
+}
+%typemap(out) Type*, Ref<Type> {
+  %set_output(SWIG_NewPointerObj(%as_voidptr(linpipe_ref_handover($1)), $descriptor(Type*), SWIG_POINTER_OWN | $owner | %newpointer_flags));
 }
 %enddef
 #endif
+#ifndef LINPIPE_REF_COUNTED_FACTORY
+%define %_linpipe_ref_counted_descriptor(Type)
+    if (object->type() == Type::TYPE) descriptor = $descriptor(Type*);
+%enddef
+%define LINPIPE_REF_COUNTED_FACTORY(Base, Types...)
+%typemap(out) Base&, const Base*, const Base& {
+  Base* object = linpipe_ref_acquire($1);
+  swig_type_info* descriptor = $descriptor(Base*);
+  if (object) {
+    %formacro(%_linpipe_ref_counted_descriptor, Types)
+  }
+  %set_output(SWIG_NewPointerObj(%as_voidptr(object), descriptor, SWIG_POINTER_OWN | $owner | %newpointer_flags));
+}
+%typemap(out) Base*, Ref<Base> {
+  Base* object = linpipe_ref_handover($1);
+  swig_type_info* descriptor = $descriptor(Base*);
+  if (object) {
+    %formacro(%_linpipe_ref_counted_descriptor, Types)
+  }
+  %set_output(SWIG_NewPointerObj(%as_voidptr(object), descriptor, SWIG_POINTER_OWN | $owner | %newpointer_flags));
+}
+%enddef
+#endif
+#ifndef LINPIPE_REF_COUNTED_CUSTOMIZE
+#define LINPIPE_REF_COUNTED_CUSTOMIZE(Type)
+#endif
+%define LINPIPE_REF_COUNTED(Type)
+%feature("unref") Type "Ref<Type>::adopt($this);";
+LINPIPE_REF_COUNTED_TYPEMAPS(Type)
+LINPIPE_REF_COUNTED_CUSTOMIZE(Type)
+%extend Type {
+  /**
+   Check whether this object and the given one are the same object.
+
+   Several target-language objects can refer to the same object, e.g., a layer
+   added to a document and the layer returned by [linpipe.Document.get_layer][].
+
+   Args:
+     other: the object to compare with.
+
+   Returns:
+     whether both refer to the same object.*/
+  bool same_as(const Type& other) const { return $self == &other; }
+
+  /**
+   Return the number of live objects of this class (including its descendants).
+
+   The objects are freed when no other object or target-language object refers
+   to them; the count can be used to check that no objects are leaked.
+
+   Returns:
+     the number of live objects in the whole process.*/
+  static ptrdiff_t live_objects() { return Type::live_objects(); }
+}
+%enddef
+%define LINPIPE_REF_COUNTED_HIERARCHY(Base, Types...)
+LINPIPE_REF_COUNTED(Base)
+LINPIPE_REF_COUNTED_FACTORY(Base, Types)
+%formacro(LINPIPE_REF_COUNTED_TYPEMAPS, Types)
+%enddef
 
 // Helper for language-specific factories: the name of the listed class
 // whose TYPE equals the object's type(), or Base otherwise.
@@ -116,11 +200,15 @@ static std::string linpipe_error_message() {
 
 LINPIPE_VECTOR(Strings, std::string, str, "A vector of strings.");
 
-// Views and layers refer to each other, so their factories precede both.
-LINPIPE_FACTORY(View, LabeledTokensView, LabeledTokenSpansView, PlainTextView, TokensView, TokenSpansView);
-%typemap(pytyping) View*, View&, const View*, const View& "View";
-LINPIPE_FACTORY(Layer, LabeledTokensLayer, LabeledTokenSpansLayer, PlainTextLayer, TokensLayer, TokenSpansLayer);
-%typemap(pytyping) Layer*, Layer&, const Layer*, const Layer& "Layer";
+// Views, layers, documents, and corpora refer to each other, so their typemaps precede all of them.
+LINPIPE_REF_COUNTED_HIERARCHY(View, LabeledTokensView, LabeledTokenSpansView, PlainTextView, TokensView, TokenSpansView);
+%typemap(pytyping) View*, View&, const View*, const View&, Ref<View> "View";
+LINPIPE_REF_COUNTED_HIERARCHY(Layer, LabeledTokensLayer, LabeledTokenSpansLayer, PlainTextLayer, TokensLayer, TokenSpansLayer);
+%typemap(pytyping) Layer*, Layer&, const Layer*, const Layer&, Ref<Layer> "Layer";
+LINPIPE_REF_COUNTED(Document);
+%typemap(pytyping) Document*, Document&, const Document*, const Document&, Ref<Document> "Document";
+LINPIPE_REF_COUNTED(Corpus);
+%typemap(pytyping) Corpus*, Corpus&, const Corpus*, const Corpus&, Ref<Corpus> "Corpus";
 
 // All vectors are defined before the classes, whose methods return them.
 %{
@@ -128,9 +216,8 @@ LINPIPE_FACTORY(Layer, LabeledTokensLayer, LabeledTokenSpansLayer, PlainTextLaye
 %}
 class Layer;
 class Document;
-LINPIPE_PTR_VECTOR(LayerReferences, Layer, "A vector of references to layers.");
-LINPIPE_UNIQUE_PTR_VECTOR(Layers, Layer, "A vector of layers.");
-LINPIPE_UNIQUE_PTR_VECTOR(Documents, Document, "A vector of documents.");
+LINPIPE_REF_VECTOR(Layers, Layer, "A vector of references to layers, which keeps the layers alive.");
+LINPIPE_REF_VECTOR(Documents, Document, "A vector of references to documents, which keeps the documents alive.");
 
 %include "linpipe_range.i"
 %typemap(pytyping) Range* token_range "Range | None";

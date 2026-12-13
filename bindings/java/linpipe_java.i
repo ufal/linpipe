@@ -35,20 +35,32 @@ static jbyteArray linpipe_java_utf8_out(JNIEnv* jenv, std::string_view output) {
 %typemap(out) std::string %{ $result = linpipe_java_utf8_out(jenv, $1); %}
 %typemap(out) const std::string& %{ $result = linpipe_java_utf8_out(jenv, *$1); %}
 
-// Java proxies are created in Java, so the factory asks C++ for the name of
-// the most-derived listed class and constructs that proxy via reflection.
-%define LINPIPE_FACTORY(Base, Types...)
+// Java proxies are created in Java, so for a function returning Base, C++ is asked
+// for the name of the most-derived listed class, whose proxy is constructed via
+// reflection. Every proxy owns a reference to its object (see linpipe.i).
+%define LINPIPE_REF_COUNTED_TYPEMAPS(Type)
+%typemap(jni) Ref<Type> "jlong"
+%typemap(jtype) Ref<Type> "long"
+%typemap(jstype) Ref<Type> "Type"
+%typemap(out) Type&, const Type*, const Type& %{ *(Type**)&$result = linpipe_ref_acquire($1); %}
+%typemap(out) Type*, Ref<Type> %{ *(Type**)&$result = linpipe_ref_handover($1); %}
+%typemap(javaout) Type*, Type&, const Type*, const Type&, Ref<Type> {
+    long cPtr = $jnicall;
+    return (cPtr == 0) ? null : new Type(cPtr, true);
+  }
+%enddef
+%define LINPIPE_REF_COUNTED_FACTORY(Base, Types...)
 %javamethodmodifiers Base::swig_factory_class_name "protected";
 LINPIPE_FACTORY_CLASS_NAME(Base, Types)
-%typemap(javaout) Base*, Base&, const Base*, const Base& {
-    return Base.swig_factory_wrap($jnicall, $owner);
+%typemap(javaout) Base*, Base&, const Base*, const Base&, Ref<Base> {
+    return Base.swig_factory_wrap($jnicall);
   }
 %typemap(javacode) Base %{
-  protected static Base swig_factory_wrap(long cPtr, boolean owner) {
+  protected static Base swig_factory_wrap(long cPtr) {
     if (cPtr == 0) return null;
     String name = Base.class.getPackage().getName() + "." + new Base(cPtr, false).swig_factory_class_name();
     try {
-      return (Base) Class.forName(name).getDeclaredConstructor(long.class, boolean.class).newInstance(cPtr, owner);
+      return (Base) Class.forName(name).getDeclaredConstructor(long.class, boolean.class).newInstance(cPtr, true);
     } catch (ReflectiveOperationException e) {
       throw new RuntimeException(e);
     }

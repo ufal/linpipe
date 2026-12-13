@@ -1,8 +1,7 @@
 # Documents
 
-A [vector of uniquely-owned objects](vector.md#vectors-of-uniquely-owned-objects)
-storing documents; inserting a document moves it to the vector, and the elements
-are returned as references.
+A [vector of references](vector.md#vectors-of-references) to documents, which
+keeps the documents alive. Returned for example by [Corpus.documents][linpipe.Corpus.documents].
 
 ::: linpipe.Documents
     options:

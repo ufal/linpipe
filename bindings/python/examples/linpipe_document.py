@@ -17,7 +17,7 @@ document = linpipe.Document()
 layer = linpipe.PlainTextLayer()
 layer.text = " ".join(sys.argv[1:]) or "Hello, world!"
 added = document.add_layer(layer)
-print("Added layer text:", added.text, "- the original layer was reset:", layer.text == "")
+print("Added layer text:", added.text, "- the added layer is the given one:", added == layer)
 document.add_layer(linpipe.PlainTextLayer())
 print("Layer names:", [item.name for item in document.layers()])
 

@@ -122,8 +122,6 @@ jobs:
 
   bindings:
     name: Bindings
-    # Disabled while the bindings are not yet updated to the reference-counted objects.
-    if: false
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

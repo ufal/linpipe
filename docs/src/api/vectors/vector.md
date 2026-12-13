@@ -30,20 +30,18 @@ inserted values stay independent of the vector.
 
 ### Vectors of References
 
-A vector of references, like [LayerReferences][linpipe.LayerReferences], stores
-references to the inserted values, and the methods returning elements return
-references to the original values, which must not be modified; therefore, the
-inserted values must be kept alive as long as the vector is used.
+A vector of references, like [Layers][linpipe.Layers] or [Documents][linpipe.Documents],
+stores references to the inserted objects and keeps them alive while they are in the vector.
+Nothing is copied: the inserted object, the stored element, and every object returned for it
+are the same object, so modifying any of them modifies all of them. A returned object stays
+valid even after it is removed from the vector or the vector is destroyed. In Python, every
+access returns a new Python object, so use `==` (or `same_as`) instead of `is` to compare them.
 
-### Vectors of Uniquely-Owned Objects
-
-A vector of uniquely-owned objects, like [Documents][linpipe.Documents], stores every
-element separately, and the methods returning elements return references, so
-modifying the returned object modifies the vector element. Such references are
-valid until the element is replaced or removed, and the vector must be kept
-alive as long as they are used.
-
-Inserting an object into such a vector moves its content to a newly allocated
-element, and the inserted object is reset to the state of a newly constructed
-object (similarly to `std::move` in C++); the inserted object therefore stays
-independent of the vector.
+Most vectors of references are independent, like the one returned by
+[Layer.references][linpipe.Layer.references]. However, a vector can also be the vector stored in
+another object, like the [layers of a document][linpipe.Document.layers] or the
+[documents of a corpus][linpipe.Corpus.documents]. Such a vector reflects the changes of that
+object, which must be kept alive as long as the vector is used; otherwise, the program may crash.
+It can also be read-only, like the layers of a document, which must be added and removed using
+[Document.add_layer][linpipe.Document.add_layer] and [Document.del_layer][linpipe.Document.del_layer];
+modifying it raises a [LinPipeError][linpipe.LinPipeError].

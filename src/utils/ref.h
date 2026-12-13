@@ -97,6 +97,12 @@ class Ref {
   void reset() noexcept { Ref().swap(*this); }
   void swap(Ref& other) noexcept { std::swap(ptr_, other.ptr_); }
 
+  // Give up the reference without releasing it and return the pointer, which must later be adopted (e.g., by
+  // bindings, whose objects own a reference).
+  T* release() noexcept { return std::exchange(ptr_, nullptr); }
+  // Take over a reference previously given up by release.
+  static Ref adopt(T* ptr) noexcept { return Ref(ptr, Adopt{}); }
+
  private:
   template<typename U>
   friend class Ref;

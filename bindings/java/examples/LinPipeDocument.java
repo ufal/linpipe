@@ -20,7 +20,7 @@ class LinPipeDocument {
     PlainTextLayer layer = new PlainTextLayer();
     layer.setText(args.length > 0 ? String.join(" ", args) : "Hello, world!");
     PlainTextLayer added = (PlainTextLayer) document.add_layer(layer);
-    System.out.println("Added layer text: " + added.getText() + " - the original layer was reset: " + layer.getText().isEmpty());
+    System.out.println("Added layer text: " + added.getText() + " - the added layer is the given one: " + added.same_as(layer));
     document.add_layer(new PlainTextLayer());
     Layers layers = document.layers();
     StringBuilder names = new StringBuilder();
