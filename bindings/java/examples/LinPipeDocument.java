@@ -18,22 +18,22 @@ class LinPipeDocument {
   public static void main(String[] args) {
     Document document = new Document();
     PlainTextLayer layer = new PlainTextLayer();
-    layer.setText(args.length > 0 ? String.join(" ", args) : "Hello, world!");
+    layer.set_text(args.length > 0 ? String.join(" ", args) : "Hello, world!");
     PlainTextLayer added = (PlainTextLayer) document.add_layer(layer);
-    System.out.println("Added layer text: " + added.getText() + " - the added layer is the given one: " + added.same_as(layer));
+    System.out.println("Added layer text: " + added.text() + " - the added layer is the given one: " + added.same_as(layer));
     document.add_layer(new PlainTextLayer());
     Layers layers = document.layers();
     StringBuilder names = new StringBuilder();
     for (int i = 0; i < layers.size(); i++)
-      names.append(i > 0 ? ", " : "").append(layers.get(i).getName());
+      names.append(i > 0 ? ", " : "").append(layers.get(i).name());
     System.out.println("Layer names: " + names);
 
     PlainTextLayer text = (PlainTextLayer) document.get_layer("name=plain_text");
-    System.out.println("Text of the first layer: " + text.getText());
-    System.out.println("Latest layer name: " + document.get_layer().getName());
+    System.out.println("Text of the first layer: " + text.text());
+    System.out.println("Latest layer name: " + document.get_layer().name());
     PlainTextView view = (PlainTextView) document.create_view("plain_text:layer_name=plain_text");
     System.out.println("Text from a view of the first layer: " + view.text());
-    System.out.println("Removed layer name: " + document.del_layer("name=plain_text_2").getName());
+    System.out.println("Removed layer name: " + document.del_layer("name=plain_text_2").name());
 
     document.set_metadata_key("title", "Hello");
     document.set_metadata_key_json("authors", "[\"Alice\", \"Bob\"]");

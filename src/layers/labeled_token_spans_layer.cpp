@@ -34,7 +34,7 @@ class LabeledTokenSpansLayerView : public LabeledTokenSpansView {
 } // namespace
 
 const TokenSpansView& LabeledTokenSpansLayer::token_spans_view() const {
-  if (!token_spans_view_) throw LinPipeError("The layer '{}:name={}' has no token spans view", type(), name);
+  if (!token_spans_view_) throw LinPipeError("The layer '{}:name={}' has no token spans view", type(), name());
   return *token_spans_view_;
 }
 
@@ -55,12 +55,14 @@ std::string_view LabeledTokenSpansLayer::label(ptrdiff_t index) const {
 }
 
 void LabeledTokenSpansLayer::add_label(std::string_view label) {
+  check_modifiable();
   if (label_ends_.size() >= num_spans())
-    throw LinPipeError("Cannot add a label of span {} to layer '{}:name={}' with {} spans", label_ends_.size(), type(), name, num_spans());
+    throw LinPipeError("Cannot add a label of span {} to layer '{}:name={}' with {} spans", label_ends_.size(), type(), name(), num_spans());
   append_label(label);
 }
 
 void LabeledTokenSpansLayer::clear() {
+  check_modifiable();
   labels_.clear();
   label_ends_.clear();
 }
@@ -68,13 +70,13 @@ void LabeledTokenSpansLayer::clear() {
 void LabeledTokenSpansLayer::from_json(Json& json, const Document* document) {
   Layer::from_json(json, document);
   token_spans_view_ = reference_from_json<TokenSpansView>(json, "token_spans_view", document);
-  if (!token_spans_view_) throw LinPipeError("The layer '{}:name={}' has no 'token_spans_view' reference", type(), name);
+  if (!token_spans_view_) throw LinPipeError("The layer '{}:name={}' has no 'token_spans_view' reference", type(), name());
   if (json.contains("tagset")) tagset_ = json_extract<std::string>(json, "tagset");
 
   if (json.contains("labels"))
     for (const auto& label : json_get_array(json, "labels")) append_label(json_get<const std::string&>(label));
   if (label_ends_.size() > num_spans())
-    throw LinPipeError("The layer '{}:name={}' has {} labels, but only {} spans", type(), name, label_ends_.size(), num_spans());
+    throw LinPipeError("The layer '{}:name={}' has {} labels, but only {} spans", type(), name(), label_ends_.size(), num_spans());
 }
 
 Json LabeledTokenSpansLayer::to_json() const {
@@ -83,7 +85,7 @@ Json LabeledTokenSpansLayer::to_json() const {
   if (!tagset_.empty()) json["tagset"] = tagset_;
 
   if (label_ends_.size() > num_spans())
-    throw LinPipeError("The layer '{}:name={}' has {} labels, but only {} spans", type(), name, label_ends_.size(), num_spans());
+    throw LinPipeError("The layer '{}:name={}' has {} labels, but only {} spans", type(), name(), label_ends_.size(), num_spans());
   if (!label_ends_.empty()) {
     Json& labels = json["labels"] = Json::array();
     size_t start = 0;
@@ -108,7 +110,7 @@ bool LabeledTokenSpansLayer::matches_selector(const Selector& selector) const {
 size_t LabeledTokenSpansLayer::label_index(ptrdiff_t index) const {
   auto size = static_cast<ptrdiff_t>(num_spans());
   if (index < -size || index >= size)
-    throw LinPipeError("The label index {} is out of range for {} spans of layer '{}:name={}'", index, size, type(), name);
+    throw LinPipeError("The label index {} is out of range for {} spans of layer '{}:name={}'", index, size, type(), name());
   return index < 0 ? index + size : index;
 }
 

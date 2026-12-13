@@ -59,6 +59,7 @@ std::optional<Range> TokensLayer::token_range(ptrdiff_t index) const {
 }
 
 void TokensLayer::add_token(std::string_view token, std::optional<Range> range) {
+  check_modifiable();
   if (range == Range::NONE) range.reset();
   if (range) check_range(*range);
 
@@ -74,6 +75,7 @@ void TokensLayer::add_token(std::string_view token, std::optional<Range> range) 
 }
 
 void TokensLayer::clear() {
+  check_modifiable();
   tokens_.clear();
   token_ends_.clear();
   token_ranges_.clear();
@@ -102,7 +104,7 @@ void TokensLayer::from_json(Json& json, const Document* document) {
     bool stored = i < token_ends_.size() && (token_ends_[i] & OMITTED) == 0;
     bool has_range = i < token_ranges_.size() && token_ranges_[i] != Range::NONE;
     if (!stored && (!plain_text_view_ || !has_range))
-      throw LinPipeError("The token {} of layer '{}:name={}' is neither stored nor given by a range in a plain text", i, type(), name);
+      throw LinPipeError("The token {} of layer '{}:name={}' is neither stored nor given by a range in a plain text", i, type(), name());
   }
 }
 
@@ -140,16 +142,16 @@ bool TokensLayer::matches_selector(const Selector& selector) const {
 size_t TokensLayer::token_index(ptrdiff_t index) const {
   auto size = static_cast<ptrdiff_t>(num_tokens());
   if (index < -size || index >= size)
-    throw LinPipeError("The token index {} is out of range for {} tokens of layer '{}:name={}'", index, size, type(), name);
+    throw LinPipeError("The token index {} is out of range for {} tokens of layer '{}:name={}'", index, size, type(), name());
   return index < 0 ? index + size : index;
 }
 
 void TokensLayer::check_range(const Range& range) const {
   if (range.start > range.end)
-    throw LinPipeError("The token range [{}, {}) of layer '{}:name={}' is invalid", range.start, range.end, type(), name);
+    throw LinPipeError("The token range [{}, {}) of layer '{}:name={}' is invalid", range.start, range.end, type(), name());
   if (plain_text_view_ && range.end > plain_text_view_->text().size())
     throw LinPipeError("The token range [{}, {}) of layer '{}:name={}' exceeds the plain text of size {}", range.start, range.end, type(),
-                       name, plain_text_view_->text().size());
+                       name(), plain_text_view_->text().size());
 }
 
 std::string_view TokensLayer::plain_text_part(const Range& range) const {

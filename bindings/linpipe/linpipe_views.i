@@ -42,7 +42,7 @@ class View {
    Return the layer the view was created from.
 
    Returns:
-     the layer the view provides access to, which must not be modified.*/
+     the layer the view provides access to.*/
   const Layer& layer() const;
 
   %extend {

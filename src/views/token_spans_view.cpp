@@ -18,7 +18,7 @@ bool TokenSpansView::matches_selector(const Selector& selector) const {
 }
 
 Ref<Layer> TokenSpansView::to_layer() const {
-  auto spans = make_ref<TokenSpansLayer>(layer().name, recreate(tokens_view()));
+  auto spans = make_ref<TokenSpansLayer>(layer().name(), recreate(tokens_view()));
   // The spans are copied in order, so identical spans keep their relative order.
   for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_spans()); i++) spans->add_span(span(i));
   return with_layer_metadata(std::move(spans));

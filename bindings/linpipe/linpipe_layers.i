@@ -26,9 +26,9 @@ class Document;
 
  A layer can reference earlier layers of the same document, through views of
  these layers, which keep them alive. A layer can be added to at most one
- document; the layers of a document, e.g., the ones returned by
- [linpipe.Document.get_layer][] or [linpipe.Layer.references][], must not be
- modified.
+ document, and once added, it cannot be modified, because other layers and views
+ may depend on it: all methods modifying it raise a [linpipe.LinPipeError][]
+ until it is removed from the document by [linpipe.Document.del_layer][].
 
  Several objects can refer to the same layer; whether two objects refer to the
  same layer can be checked by [linpipe.Layer.same_as][], or in Python also by `==`.*/
@@ -100,14 +100,73 @@ class Layer {
      the layer type, e.g., `plain_text`.*/
   virtual LINPIPE_STRING_VIEW type() const = 0;
 
-  /// The name of the layer.
-  std::string name;
-  /// The model which created the layer, if any.
-  std::string model;
-  /// The license of the layer data, if any.
-  std::string license;
-  /// The creation time of the layer as an ISO 8601 date-time in UTC, e.g., 2026-01-01T12:00:00Z.
-  std::string timestamp;
+  /**
+   Return the name of the layer.
+
+   Returns:
+     the name of the layer.*/
+  const std::string& name() const;
+
+  /**
+   Set the name of the layer.
+
+   Args:
+     name: the new name of the layer.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
+  void set_name(LINPIPE_STRING_VIEW name);
+
+  /**
+   Return the model which created the layer, empty if unknown.
+
+   Returns:
+     the model which created the layer, empty if unknown.*/
+  const std::string& model() const;
+
+  /**
+   Set the model which created the layer, empty if unknown.
+
+   Args:
+     model: the new model which created the layer, empty if unknown.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
+  void set_model(LINPIPE_STRING_VIEW model);
+
+  /**
+   Return the license of the layer data, empty if unknown.
+
+   Returns:
+     the license of the layer data, empty if unknown.*/
+  const std::string& license() const;
+
+  /**
+   Set the license of the layer data, empty if unknown.
+
+   Args:
+     license: the new license of the layer data, empty if unknown.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
+  void set_license(LINPIPE_STRING_VIEW license);
+
+  /**
+   Return the creation time of the layer as an ISO 8601 date-time in UTC (e.g., 2026-01-01T12:00:00Z), empty if unknown.
+
+   Returns:
+     the creation time of the layer as an ISO 8601 date-time in UTC (e.g., 2026-01-01T12:00:00Z), empty if unknown.*/
+  const std::string& timestamp() const;
+
+  /**
+   Set the creation time of the layer as an ISO 8601 date-time in UTC (e.g., 2026-01-01T12:00:00Z), empty if unknown.
+
+   Args:
+     timestamp: the new creation time of the layer as an ISO 8601 date-time in UTC (e.g., 2026-01-01T12:00:00Z), empty if unknown.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
+  void set_timestamp(LINPIPE_STRING_VIEW timestamp);
 
   %extend {
     /**
@@ -178,8 +237,22 @@ class PlainTextLayer : public Layer {
   LINPIPE_STRING_VIEW type() const;
   std::string to_html() const;
 
-  /// The text of the layer.
-  std::string text;
+  /**
+   Return the text of the layer.
+
+   Returns:
+     the text of the layer.*/
+  const std::string& text() const;
+
+  /**
+   Set the text of the layer.
+
+   Args:
+     text: the new text of the layer.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
+  void set_text(LINPIPE_STRING_VIEW text);
 };
 
 /**
@@ -271,13 +344,18 @@ class TokensLayer : public Layer {
        range: the range of the token as byte offsets in the UTF-8 plain text, if any.
 
      Raises:
-       LinPipeError: if the range is invalid or exceeds the plain text.*/
+       LinPipeError: if the range is invalid or exceeds the plain text, or if
+         the layer is in a document.*/
     void add_token(LINPIPE_STRING_VIEW token, const Range* range = nullptr) {
       $self->add_token(token, range ? std::optional<Range>(*range) : std::nullopt);
     }
   }
 
-  /// Remove all tokens.
+  /**
+   Remove all tokens.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
   void clear();
 };
 
@@ -379,10 +457,15 @@ class LabeledTokensLayer : public Layer {
      label: the label of the next token, or an empty string if it has no label.
 
    Raises:
-     LinPipeError: if all tokens of the tokens view already have a label.*/
+     LinPipeError: if all tokens of the tokens view already have a label, or if
+       the layer is in a document.*/
   void add_label(LINPIPE_STRING_VIEW label);
 
-  /// Remove all labels.
+  /**
+   Remove all labels.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
   void clear();
 };
 
@@ -464,10 +547,14 @@ class TokenSpansLayer : public Layer {
    Raises:
      LinPipeError: if the span is invalid, exceeds the tokens of the tokens view,
        or precedes the last span in the sort order, i.e., it starts before it, or
-       starts at the same token and ends after it.*/
+       starts at the same token and ends after it, or if the layer is in a document.*/
   void add_span(const Range& span);
 
-  /// Remove all spans.
+  /**
+   Remove all spans.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
   void clear();
 };
 
@@ -553,9 +640,14 @@ class LabeledTokenSpansLayer : public Layer {
      label: the label of the next span, or an empty string if it has no label.
 
    Raises:
-     LinPipeError: if all spans of the token spans view already have a label.*/
+     LinPipeError: if all spans of the token spans view already have a label, or
+       if the layer is in a document.*/
   void add_label(LINPIPE_STRING_VIEW label);
 
-  /// Remove all labels.
+  /**
+   Remove all labels.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
   void clear();
 };

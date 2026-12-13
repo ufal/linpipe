@@ -30,26 +30,26 @@ class LinPipeLayers {
 
   public static void main(String[] args) {
     PlainTextLayer layer = new PlainTextLayer();
-    layer.setText(args.length > 0 ? String.join(" ", args) : "Hello, world!");
-    layer.setModel("manual");
-    layer.setLicense("CC0");
-    layer.setTimestamp("2026-01-01T12:00:00Z");
+    layer.set_text(args.length > 0 ? String.join(" ", args) : "Hello, world!");
+    layer.set_model("manual");
+    layer.set_license("CC0");
+    layer.set_timestamp("2026-01-01T12:00:00Z");
     System.out.println("Layer as JSON: " + layer.to_json(2));
 
     PlainTextView view = (PlainTextView) layer.create_view("plain_text");
     System.out.println("Text from a view of type " + view.type() + ": " + view.text());
 
     Layer copy = Layer.create_from_json(layer.to_json());
-    System.out.println("Layer recreated from JSON has class " + copy.getClass().getSimpleName() + " and model " + copy.getModel()
-                       + " and license " + copy.getLicense() + " and timestamp " + copy.getTimestamp());
+    System.out.println("Layer recreated from JSON has class " + copy.getClass().getSimpleName() + " and model " + copy.model()
+                       + " and license " + copy.license() + " and timestamp " + copy.timestamp());
 
     // Layers referring to other layers can be added only to the document of the referenced layers.
     Document document = new Document();
     PlainTextLayer text = (PlainTextLayer) document.add_layer(layer);
     TokensLayer tokens = new TokensLayer("words", (PlainTextView) text.create_view("plain_text"));
     int start = 0;
-    for (String word : text.getText().trim().split("\\s+")) {
-      start = text.getText().indexOf(word, start);
+    for (String word : text.text().trim().split("\\s+")) {
+      start = text.text().indexOf(word, start);
       tokens.add_token(word, new Range(start, start + word.length()));
       start += word.length();
     }
@@ -84,11 +84,11 @@ class LinPipeLayers {
 
     Layers references = labels.references();
     List<String> referenceNames = new ArrayList<>();
-    for (long i = 0; i < references.size(); i++) referenceNames.add(references.get(i).getName());
+    for (long i = 0; i < references.size(); i++) referenceNames.add(references.get(i).name());
     System.out.println("Layers referenced by the span labels: " + referenceNames);
     System.out.println("Span labels match 'ref=layer_name=chunks': " + labels.matches("ref=layer_name=chunks"));
     LabeledTokenSpansLayer loaded = (LabeledTokenSpansLayer) Layer.create_from_json(labels.to_json(), document);
-    System.out.println("Span labels recreated from JSON refer to: " + loaded.token_spans_view().layer().getName());
+    System.out.println("Span labels recreated from JSON refer to: " + loaded.token_spans_view().layer().name());
 
     try {
       tokens.token(42);

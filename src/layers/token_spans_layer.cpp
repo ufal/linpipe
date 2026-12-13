@@ -31,14 +31,14 @@ class TokenSpansLayerView : public TokenSpansView {
 
 void check_span_end(const TokenSpansLayer& layer, const Range& span) {
   if (span.end > layer.tokens_view().num_tokens())
-    throw LinPipeError("The span [{}, {}) of layer '{}:name={}' exceeds the {} tokens", span.start, span.end, layer.type(), layer.name,
+    throw LinPipeError("The span [{}, {}) of layer '{}:name={}' exceeds the {} tokens", span.start, span.end, layer.type(), layer.name(),
                        layer.tokens_view().num_tokens());
 }
 
 } // namespace
 
 const TokensView& TokenSpansLayer::tokens_view() const {
-  if (!tokens_view_) throw LinPipeError("The layer '{}:name={}' has no tokens view", type(), name);
+  if (!tokens_view_) throw LinPipeError("The layer '{}:name={}' has no tokens view", type(), name());
   return *tokens_view_;
 }
 
@@ -50,32 +50,34 @@ std::vector<const Layer*> TokenSpansLayer::references() const {
 Range TokenSpansLayer::span(ptrdiff_t index) const {
   auto size = static_cast<ptrdiff_t>(spans_.size());
   if (index < -size || index >= size)
-    throw LinPipeError("The span index {} is out of range for {} spans of layer '{}:name={}'", index, size, type(), name);
+    throw LinPipeError("The span index {} is out of range for {} spans of layer '{}:name={}'", index, size, type(), name());
   return spans_[index < 0 ? index + size : index];
 }
 
 void TokenSpansLayer::add_span(const Range& span) {
+  check_modifiable();
   if (span.start > span.end)
-    throw LinPipeError("The span [{}, {}) of layer '{}:name={}' is invalid", span.start, span.end, type(), name);
+    throw LinPipeError("The span [{}, {}) of layer '{}:name={}' is invalid", span.start, span.end, type(), name());
   check_span_end(*this, span);
   // Only the sort order is enforced; nested, overlapping, and identical spans are all allowed.
   if (!spans_.empty()) {
     const Range& last = spans_.back();
     if (span.start < last.start || (span.start == last.start && span.end > last.end))
       throw LinPipeError("The span [{}, {}) of layer '{}:name={}' is not sorted after the span [{}, {})", span.start, span.end, type(),
-                         name, last.start, last.end);
+                         name(), last.start, last.end);
   }
   spans_.push_back(span);
 }
 
 void TokenSpansLayer::clear() {
+  check_modifiable();
   spans_.clear();
 }
 
 void TokenSpansLayer::from_json(Json& json, const Document* document) {
   Layer::from_json(json, document);
   tokens_view_ = reference_from_json<TokensView>(json, "tokens_view", document);
-  if (!tokens_view_) throw LinPipeError("The layer '{}:name={}' has no 'tokens_view' reference", type(), name);
+  if (!tokens_view_) throw LinPipeError("The layer '{}:name={}' has no 'tokens_view' reference", type(), name());
 
   if (json.contains("spans"))
     for (const auto& span : json_get<std::vector<Range>>(json, "spans")) add_span(span);

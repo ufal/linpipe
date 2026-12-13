@@ -21,7 +21,7 @@ namespace {
 
 const PlainTextLayer* add_plain_text(Document& doc, std::string_view name, std::string_view text) {
   auto layer = make_ref<PlainTextLayer>(name);
-  layer->text = text;
+  layer->set_text(text);
   return &doc.add_layer(std::move(layer));
 }
 
@@ -39,13 +39,13 @@ const TokensLayer* add_tokens(Document& doc, std::string_view name, const PlainT
 TEST_CASE("TokensLayer") {
   auto tokens = make_ref<TokensLayer>();
   CHECK(tokens->type() == "tokens");
-  CHECK(tokens->name == "tokens");
+  CHECK(tokens->name() == "tokens");
   CHECK(!tokens->plain_text_view());
   CHECK(tokens->references().empty());
   CHECK(tokens->num_tokens() == 0);
 
   auto layer = Layer::create("tokens", "words");
-  CHECK(layer->name == "words");
+  CHECK(layer->name() == "words");
   CHECK(dynamic_cast<TokensLayer*>(layer.get()));
 
   auto text = make_ref<PlainTextLayer>();

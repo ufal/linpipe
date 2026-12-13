@@ -35,11 +35,11 @@ TEST_CASE("Document::add_layer") {
   auto doc = make_ref<Document>();
 
   const PlainTextLayer& text = doc->add_layer(make_ref<PlainTextLayer>());
-  CHECK(text.name == "plain_text");
-  CHECK(doc->add_layer(make_ref<PlainTextLayer>()).name == "plain_text_2");
-  CHECK(doc->add_layer(Layer::create("plain_text")).name == "plain_text_3");
-  CHECK(doc->add_layer(make_ref<OtherLayer>()).name == "other");
-  CHECK(doc->add_layer(make_ref<OtherLayer>("plain_text")).name == "plain_text_4");
+  CHECK(text.name() == "plain_text");
+  CHECK(doc->add_layer(make_ref<PlainTextLayer>()).name() == "plain_text_2");
+  CHECK(doc->add_layer(Layer::create("plain_text")).name() == "plain_text_3");
+  CHECK(doc->add_layer(make_ref<OtherLayer>()).name() == "other");
+  CHECK(doc->add_layer(make_ref<OtherLayer>("plain_text")).name() == "plain_text_4");
   CHECK(doc->layers().size() == 5);
   CHECK(doc->layers().front().get() == &text);
 
@@ -100,7 +100,28 @@ TEST_CASE("Document::del_layer") {
   CHECK(deleted.get() == &text);
   CHECK(!deleted->document());
   CHECK(doc->layers().size() == 1);
-  CHECK(doc->layers().front()->name == "plain_text_2");
+  CHECK(doc->layers().front()->name() == "plain_text_2");
+}
+
+TEST_CASE("Layers in a document cannot be modified") {
+  auto doc = make_ref<Document>();
+  auto text = make_ref<PlainTextLayer>("text");
+  text->set_text("Hello world");
+  auto tokens = make_ref<TokensLayer>("words", text->create_view<PlainTextView>({}));
+  doc->add_layer(text);
+  doc->add_layer(tokens);
+
+  CHECK_THROWS_WITH_AS(text->set_text("Changed"), doctest::Contains("Cannot modify the layer 'plain_text:name=text'"), LinPipeError);
+  CHECK_THROWS_AS(text->set_name("other"), LinPipeError);
+  CHECK_THROWS_AS(text->set_model("model"), LinPipeError);
+  CHECK_THROWS_AS(tokens->add_token("Hello"), LinPipeError);
+  CHECK_THROWS_AS(tokens->clear(), LinPipeError);
+  CHECK(text->text() == "Hello world");
+
+  // A deleted layer can be modified again.
+  doc->del_layer(std::vector<Selector>{{"name", "words"}});
+  tokens->add_token("Hello");
+  CHECK(tokens->num_tokens() == 1);
 }
 
 TEST_CASE("Document lifetime") {
@@ -145,7 +166,7 @@ TEST_CASE("Document::create_view") {
 
   for (const auto* text : {"first", "second"}) {
     auto layer = make_ref<PlainTextLayer>();
-    layer->text = text;
+    layer->set_text(text);
     doc->add_layer(std::move(layer));
   }
   doc->add_layer(make_ref<OtherLayer>());

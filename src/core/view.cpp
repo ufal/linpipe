@@ -26,10 +26,10 @@ bool View::matches_selector(const Selector& selector) const {
 }
 
 Ref<Layer> View::with_layer_metadata(Ref<Layer> target) const {
-  target->name = layer_->name;
-  target->model = layer_->model;
-  target->license = layer_->license;
-  target->timestamp = layer_->timestamp;
+  target->set_name(layer_->name());
+  target->set_model(layer_->model());
+  target->set_license(layer_->license());
+  target->set_timestamp(layer_->timestamp());
   return target;
 }
 

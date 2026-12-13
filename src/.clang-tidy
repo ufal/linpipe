@@ -6,7 +6,6 @@ Checks:
   -  -cppcoreguidelines-avoid-c-arrays
   -  -cppcoreguidelines-avoid-do-while
   -  -cppcoreguidelines-avoid-magic-numbers
-  -  -cppcoreguidelines-non-private-member-variables-in-classes
   -  -cppcoreguidelines-pro-*
   -  -cppcoreguidelines-special-member-functions
   - google-readability-casting

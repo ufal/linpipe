@@ -33,11 +33,11 @@ class LinPipeViews {
   public static void main(String[] args) {
     Document document = new Document();
     PlainTextLayer text = new PlainTextLayer("text");
-    text.setText(args.length > 0 ? String.join(" ", args) : "John Smith sleeps .");
+    text.set_text(args.length > 0 ? String.join(" ", args) : "John Smith sleeps .");
     text = (PlainTextLayer) document.add_layer(text);
 
     TokensLayer tokens = new TokensLayer("words", (PlainTextView) text.create_view("plain_text"));
-    for (String word : text.getText().trim().split("\\s+")) tokens.add_token(word);
+    for (String word : text.text().trim().split("\\s+")) tokens.add_token(word);
     tokens = (TokensLayer) document.add_layer(tokens);
 
     LabeledTokensLayer ner = new LabeledTokensLayer("ner", (TokensView) tokens.create_view("tokens"), "conll", "BIO");
@@ -54,13 +54,13 @@ class LinPipeViews {
 
     // Views are created by selectors, either from a layer or from the latest matching layer of a document.
     PlainTextView textView = (PlainTextView) document.create_view("plain_text");
-    System.out.println("Plain text view of layer " + textView.layer().getName() + " with selectors " + textView.selectors()
+    System.out.println("Plain text view of layer " + textView.layer().name() + " with selectors " + textView.selectors()
                        + " has text: " + textView.text());
 
     TokensView tokensView = (TokensView) document.create_view("tokens:ref=layer_name=text");
     List<String> words = new ArrayList<>();
     for (long i = 0; i < tokensView.num_tokens(); i++) words.add(tokensView.token(i));
-    System.out.println("Tokens: " + words + " of the plain text " + tokensView.plain_text_view().layer().getName()
+    System.out.println("Tokens: " + words + " of the plain text " + tokensView.plain_text_view().layer().name()
                        + " with the first range " + format(tokensView.token_range(0)));
 
     LabeledTokensView nerView = (LabeledTokensView) document.create_view("labeled_tokens:tagset=conll:span_encoding=BIO");
@@ -72,13 +72,13 @@ class LinPipeViews {
     TokenSpansView spansView = (TokenSpansView) document.create_view("token_spans");
     List<String> spanList = new ArrayList<>();
     for (long i = 0; i < spansView.num_spans(); i++) spanList.add(format(spansView.span(i)));
-    System.out.println("Spans: " + spanList + " of tokens " + spansView.tokens_view().layer().getName());
+    System.out.println("Spans: " + spanList + " of tokens " + spansView.tokens_view().layer().name());
 
     LabeledTokenSpansView entitiesView = (LabeledTokenSpansView) document.create_view("labeled_token_spans:ref=ref=layer_name=words");
     List<String> spanLabels = new ArrayList<>();
     for (long i = 0; i < entitiesView.num_spans(); i++) spanLabels.add(entitiesView.label(i));
-    System.out.println("Span labels: " + spanLabels + " of spans " + entitiesView.token_spans_view().layer().getName()
-                       + " of tokens " + entitiesView.token_spans_view().tokens_view().layer().getName());
+    System.out.println("Span labels: " + spanLabels + " of spans " + entitiesView.token_spans_view().layer().name()
+                       + " of tokens " + entitiesView.token_spans_view().tokens_view().layer().name());
     System.out.println("Span labels view matches 'tagset=conll': " + entitiesView.matches("tagset=conll")
                        + " and 'tagset=': " + entitiesView.matches("tagset="));
 
@@ -86,13 +86,13 @@ class LinPipeViews {
     LabeledTokensLayer copy = (LabeledTokensLayer) nerView.to_layer();
     List<String> copyLabels = new ArrayList<>();
     for (long i = 0; i < copy.num_tokens(); i++) copyLabels.add(copy.label(i));
-    System.out.println("Layer created from a view has class " + copy.getClass().getSimpleName() + " and name " + copy.getName()
+    System.out.println("Layer created from a view has class " + copy.getClass().getSimpleName() + " and name " + copy.name()
                        + " and its labels are " + copyLabels);
-    copy.setName("ner_copy");
+    copy.set_name("ner_copy");
     document.add_layer(copy);
     Layers layers = document.layers();
     List<String> names = new ArrayList<>();
-    for (int i = 0; i < layers.size(); i++) names.add(layers.get(i).getName());
+    for (int i = 0; i < layers.size(); i++) names.add(layers.get(i).name());
     System.out.println("Document layers: " + names);
 
     try {

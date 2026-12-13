@@ -40,7 +40,7 @@ const TokenSpansLayer* add_token_spans(Document& doc, std::string_view name, con
 TEST_CASE("TokenSpansLayer") {
   auto empty = make_ref<TokenSpansLayer>();
   CHECK(empty->type() == "token_spans");
-  CHECK(empty->name == "token_spans");
+  CHECK(empty->name() == "token_spans");
   CHECK_THROWS_WITH_AS(empty->tokens_view(), doctest::Contains("has no tokens view"), LinPipeError);
   CHECK(empty->references().empty());
   CHECK(empty->num_spans() == 0);
@@ -48,7 +48,7 @@ TEST_CASE("TokenSpansLayer") {
   CHECK_FALSE(empty->create_view({}, false));
 
   auto layer = Layer::create("token_spans", "entities");
-  CHECK(layer->name == "entities");
+  CHECK(layer->name() == "entities");
   CHECK(dynamic_cast<TokenSpansLayer*>(layer.get()));
 
   auto doc = make_ref<Document>();
