@@ -14,8 +14,7 @@
 
 namespace linpipe {
 
-// A view of a layer, created by one of the view providers of the layer; it refers to the layer,
-// so the layer must outlive it.
+// A view of a layer, created by one of the view providers of the layer; it keeps the layer alive.
 class View {
  public:
   static constexpr std::string_view TYPE = "view";
@@ -28,7 +27,7 @@ class View {
   const Layer& layer() const { return *layer_; }
   // The layers the view refers to directly, i.e., its layer and any other layers it depends on that are not
   // referenced by its layer; the references of these layers are not included.
-  virtual std::vector<const Layer*> references() const { return {layer_}; }
+  virtual std::vector<const Layer*> references() const { return {layer_.get()}; }
   // The canonical selectors re-creating an equivalent view by layer().create_view.
   std::span<const Selector> selectors() const { return selectors_; }
 
@@ -37,7 +36,7 @@ class View {
   bool matches(std::span<const Selector> selectors) const;
 
   // A new layer providing an equivalent view, with the name, model, license, and timestamp of layer(); it is
-  // a shallow copy, so the views it refers to are re-created from the same layers, which must outlive it.
+  // a shallow copy, so the views it refers to are re-created from the same layers, which it keeps alive.
   virtual Ref<Layer> to_layer() const = 0;
 
  protected:
@@ -53,7 +52,7 @@ class View {
   Ref<Layer> with_layer_metadata(Ref<Layer> target) const;
 
  private:
-  const Layer* layer_;
+  Ref<const Layer> layer_;
   std::vector<Selector> selectors_;
 };
 

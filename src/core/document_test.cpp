@@ -13,6 +13,7 @@
 #include "lib/doctest/doctest.h"
 #include "lib/json/json.h"
 #include "views/plain_text_view.h"
+#include "views/tokens_view.h"
 
 namespace linpipe {
 
@@ -117,6 +118,21 @@ TEST_CASE("Document lifetime") {
   auto other = make_ref<Document>();
   other->add_layer(text);
   CHECK(text->document() == other.get());
+}
+
+TEST_CASE("Views keep their layers alive") {
+  auto doc = make_ref<Document>();
+  const auto& text = doc->add_layer(make_ref<PlainTextLayer>());
+  const auto& tokens = doc->add_layer(make_ref<TokensLayer>("", text.create_view<PlainTextView>({})));
+  auto view = tokens.create_view<TokensView>({});
+
+  // The view keeps the tokens layer alive, which keeps the plain text layer alive through its view.
+  doc.reset();
+  CHECK(Layer::live_objects() == 2);
+  CHECK(view->plain_text_view()->layer().type() == "plain_text");
+
+  view.reset();
+  CHECK(Layer::live_objects() == 0);
 }
 
 TEST_CASE("Document::create_view") {
