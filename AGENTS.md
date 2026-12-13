@@ -46,6 +46,19 @@ Codestyle:
   these "common" headers should not be included manually anywhere else.
 - There is a `src/.clang-format` and `src/.clang-tidy` with all the details.
 
+Shared objects:
+- Corpora, documents, layers, and views are intrusively reference-counted
+  (`RefCounted` and `Ref` in `utils/ref.h`); they have protected constructors
+  and are created only by `make_ref`, and they are never copied.
+- Pass `Ref<T>` by value to hand over a reference (the callee stores it), and
+  `T&`/`const T&` to just use the object.
+- Views are immutable and are always held as `Ref<const T>`; a view keeps its
+  layer alive, so layers must never store views of themselves (that would
+  create a reference cycle).
+- A layer in a document cannot be modified: layers expose their data by getters
+  and setters, and every method modifying a layer must call `check_modifiable()`
+  first.
+
 Vendored libraries:
 - LinPipe contains quite a few vendored libraries.
 - The vendored libraries are present in `src/lib/*/`, which are exempt from
@@ -57,6 +70,8 @@ Tests:
 - Doctest is used for testing, with tests in `*_test.cpp` and a few utilities
   in `src/utils/test_utils.h`. The tests should be simple and understandable,
   not excessive.
+- After all tests, `linpipe_test.cpp` checks that no corpora, documents, layers,
+  or views are leaked (using their `live_objects()`).
 
 While local testing runs on Linux, the code should be multiplatform and GitHub
 Actions compile it under Linux gcc/clang, Windows VS, macOS clang, with both
@@ -76,6 +91,19 @@ automatically.
 In the `.i` declarations, use `LINPIPE_STRING_VIEW` instead of
 `std::string_view` for parameters and return values; it is `std::string_view`
 where supported (like in Python; it avoids copies) with a `std::string` fallback.
+
+Corpora, documents, layers, and views are exposed only as owning references,
+never as raw pointers: methods return `Ref<...>` (or pointers/references, which
+the typemaps in `linpipe.i` convert to new references; only constructors and
+`%newobject` functions hand over the reference they return, e.g., one created by
+`make_ref<T>(...).release()`), vectors of them are
+`RefVectorHandle`s defined by `LINPIPE_REF_VECTOR`, and the classes are
+registered by `LINPIPE_REF_COUNTED` or `LINPIPE_REF_COUNTED_HIERARCHY`.
+Parameters taking such objects are `T&`/`const T&` (or `const T*` when optional)
+and are converted to owning references by `Ref(&x)`; do not add input typemaps
+for `Ref`. Never export member variables; always use getter methods (`name()`)
+and, when modification is allowed, setters (`set_name()`), because SWIG exports
+variables differently in every language.
 
 The main user-facing API is generated from the `bindings/linpipe/*.i` files,
 where comments with doxygen-like markup (`///` and `/**`) are exported verbatim
