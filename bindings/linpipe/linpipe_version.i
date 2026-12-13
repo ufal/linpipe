@@ -16,14 +16,35 @@
  A class representing a LinPipe Version.*/
 class Version {
  public:
-  /// Major version number.
-  unsigned major;
-  /// Minor version number.
-  unsigned minor;
-  /// Patch version number.
-  unsigned patch;
-  /// Prerelease label; release version if empty, development version otherwise.
-  std::string prerelease;
+  %extend {
+    /**
+     Return the major version number.
+
+     Returns:
+       the major version number.*/
+    unsigned major() const { return $self->major; }
+
+    /**
+     Return the minor version number.
+
+     Returns:
+       the minor version number.*/
+    unsigned minor() const { return $self->minor; }
+
+    /**
+     Return the patch version number.
+
+     Returns:
+       the patch version number.*/
+    unsigned patch() const { return $self->patch; }
+
+    /**
+     Return the prerelease label; empty for a release version, nonempty for a development version.
+
+     Returns:
+       the prerelease label; empty for a release version, nonempty for a development version.*/
+    std::string prerelease() const { return $self->prerelease; }
+  }
 
   /**
    Format a Version as a string.

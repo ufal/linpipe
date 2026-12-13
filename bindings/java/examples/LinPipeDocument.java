@@ -44,11 +44,11 @@ class LinPipeDocument {
     System.out.println("Has title after replacing metadata: " + document.has_metadata_key("title"));
 
     Corpus corpus = new Corpus();
-    corpus.getDocuments().push_back(document);
-    System.out.println("Corpus documents: " + corpus.getDocuments().size() + " with layers: " + corpus.getDocuments().get(0).layers().size());
+    corpus.documents().push_back(document);
+    System.out.println("Corpus documents: " + corpus.documents().size() + " with layers: " + corpus.documents().get(0).layers().size());
 
     try {
-      corpus.getDocuments().get(0).get_layer("unknown_type");
+      corpus.documents().get(0).get_layer("unknown_type");
     } catch (LinPipeError e) {
       System.out.println("Caught LinPipeError: " + e.getMessage());
     }
