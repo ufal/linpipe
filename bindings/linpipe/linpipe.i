@@ -68,22 +68,23 @@ static std::string linpipe_error_message() {
 // The reference-counted classes (documents, layers, views, ...) are never exposed
 // as borrowed pointers: every target-language object owns a reference to its
 // C++ object, which is released when the target-language object is destroyed.
-// Functions returning Ref<T> or a non-const T* hand over their reference (the
-// latter are the constructors returning make_ref<T>(...).release()); functions
-// returning a const T*, T&, or const T& acquire a new one.
+// Functions returning Ref<T> hand over their reference, and so do constructors
+// (returning make_ref<T>(...).release(), because SWIG requires constructors to
+// return T*) and functions marked by %newobject, which SWIG marks by a nonzero
+// $owner; all other functions returning T* or T& return a borrowed object, whose
+// new reference is acquired.
 %{
 #include "utils/ref.h"
 
-// The pointer to return, owning a reference, from a function returning T& or a const T*/T&.
+// The pointer to return from a function, owning a reference.
 template <class T>
-static T* linpipe_ref_acquire(const T* object) { return Ref<T>(const_cast<T*>(object)).release(); }
-// The pointer to return, owning the handed over reference, from a function returning a non-const T* or Ref<T>.
+static T* linpipe_ref_output(const T* object, bool handover) {
+  return handover ? const_cast<T*>(object) : Ref<T>(const_cast<T*>(object)).release();
+}
 template <class T>
-static T* linpipe_ref_handover(T* object) { return object; }
+static T* linpipe_ref_output(Ref<T>& object, bool /*handover*/) { return object.release(); }
 template <class T>
-static T* linpipe_ref_handover(Ref<T>& object) { return object.release(); }
-template <class T>
-static T* linpipe_ref_handover(SwigValueWrapper<Ref<T>>& object) { return (&object)->release(); }
+static T* linpipe_ref_output(SwigValueWrapper<Ref<T>>& object, bool /*handover*/) { return (&object)->release(); }
 %}
 template <class T> class Ref;
 
@@ -100,11 +101,8 @@ template <class T> class Ref;
 // define LINPIPE_REF_COUNTED_CUSTOMIZE(Type) to add methods to Type.
 #ifndef LINPIPE_REF_COUNTED_TYPEMAPS
 %define LINPIPE_REF_COUNTED_TYPEMAPS(Type)
-%typemap(out) Type&, const Type*, const Type& {
-  %set_output(SWIG_NewPointerObj(%as_voidptr(linpipe_ref_acquire($1)), $descriptor(Type*), SWIG_POINTER_OWN | $owner | %newpointer_flags));
-}
-%typemap(out) Type*, Ref<Type> {
-  %set_output(SWIG_NewPointerObj(%as_voidptr(linpipe_ref_handover($1)), $descriptor(Type*), SWIG_POINTER_OWN | $owner | %newpointer_flags));
+%typemap(out) Type*, Type&, const Type*, const Type&, Ref<Type> {
+  %set_output(SWIG_NewPointerObj(%as_voidptr(linpipe_ref_output($1, $owner)), $descriptor(Type*), SWIG_POINTER_OWN | $owner | %newpointer_flags));
 }
 %enddef
 #endif
@@ -113,16 +111,8 @@ template <class T> class Ref;
     if (object->type() == Type::TYPE) descriptor = $descriptor(Type*);
 %enddef
 %define LINPIPE_REF_COUNTED_FACTORY(Base, Types...)
-%typemap(out) Base&, const Base*, const Base& {
-  Base* object = linpipe_ref_acquire($1);
-  swig_type_info* descriptor = $descriptor(Base*);
-  if (object) {
-    %formacro(%_linpipe_ref_counted_descriptor, Types)
-  }
-  %set_output(SWIG_NewPointerObj(%as_voidptr(object), descriptor, SWIG_POINTER_OWN | $owner | %newpointer_flags));
-}
-%typemap(out) Base*, Ref<Base> {
-  Base* object = linpipe_ref_handover($1);
+%typemap(out) Base*, Base&, const Base*, const Base&, Ref<Base> {
+  Base* object = linpipe_ref_output($1, $owner);
   swig_type_info* descriptor = $descriptor(Base*);
   if (object) {
     %formacro(%_linpipe_ref_counted_descriptor, Types)

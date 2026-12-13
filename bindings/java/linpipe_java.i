@@ -42,8 +42,7 @@ static jbyteArray linpipe_java_utf8_out(JNIEnv* jenv, std::string_view output) {
 %typemap(jni) Ref<Type> "jlong"
 %typemap(jtype) Ref<Type> "long"
 %typemap(jstype) Ref<Type> "Type"
-%typemap(out) Type&, const Type*, const Type& %{ *(Type**)&$result = linpipe_ref_acquire($1); %}
-%typemap(out) Type*, Ref<Type> %{ *(Type**)&$result = linpipe_ref_handover($1); %}
+%typemap(out) Type*, Type&, const Type*, const Type&, Ref<Type> %{ *(Type**)&$result = linpipe_ref_output($1, $owner); %}
 %typemap(javaout) Type*, Type&, const Type*, const Type&, Ref<Type> {
     long cPtr = $jnicall;
     return (cPtr == 0) ? null : new Type(cPtr, true);
