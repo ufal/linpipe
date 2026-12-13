@@ -50,7 +50,7 @@ class View : public RefCounted<View> {
 
   // Helpers for to_layer: re-create an equivalent view of the same layer, and copy the metadata of layer() to a layer.
   template<std::derived_from<View> T>
-  static Ref<T> recreate(const T& view) { return view.layer().template create_view<T>(view.selectors()); }
+  static Ref<const T> recreate(const T& view) { return view.layer().template create_view<T>(view.selectors()); }
   Ref<Layer> with_layer_metadata(Ref<Layer> target) const;
 
  private:

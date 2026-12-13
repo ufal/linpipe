@@ -82,9 +82,13 @@ static T* linpipe_ref_output(const T* object, bool handover) {
   return handover ? const_cast<T*>(object) : Ref<T>(const_cast<T*>(object)).release();
 }
 template <class T>
-static T* linpipe_ref_output(Ref<T>& object, bool /*handover*/) { return object.release(); }
+static std::remove_const_t<T>* linpipe_ref_output(Ref<T>& object, bool /*handover*/) {
+  return const_cast<std::remove_const_t<T>*>(object.release());
+}
 template <class T>
-static T* linpipe_ref_output(SwigValueWrapper<Ref<T>>& object, bool /*handover*/) { return (&object)->release(); }
+static std::remove_const_t<T>* linpipe_ref_output(SwigValueWrapper<Ref<T>>& object, bool /*handover*/) {
+  return const_cast<std::remove_const_t<T>*>((&object)->release());
+}
 %}
 template <class T> class Ref;
 
@@ -101,7 +105,7 @@ template <class T> class Ref;
 // define LINPIPE_REF_COUNTED_CUSTOMIZE(Type) to add methods to Type.
 #ifndef LINPIPE_REF_COUNTED_TYPEMAPS
 %define LINPIPE_REF_COUNTED_TYPEMAPS(Type)
-%typemap(out) Type*, Type&, const Type*, const Type&, Ref<Type> {
+%typemap(out) Type*, Type&, const Type*, const Type&, Ref<Type>, Ref<const Type> {
   %set_output(SWIG_NewPointerObj(%as_voidptr(linpipe_ref_output($1, $owner)), $descriptor(Type*), SWIG_POINTER_OWN | $owner | %newpointer_flags));
 }
 %enddef
@@ -111,7 +115,7 @@ template <class T> class Ref;
     if (object->type() == Type::TYPE) descriptor = $descriptor(Type*);
 %enddef
 %define LINPIPE_REF_COUNTED_FACTORY(Base, Types...)
-%typemap(out) Base*, Base&, const Base*, const Base&, Ref<Base> {
+%typemap(out) Base*, Base&, const Base*, const Base&, Ref<Base>, Ref<const Base> {
   Base* object = linpipe_ref_output($1, $owner);
   swig_type_info* descriptor = $descriptor(Base*);
   if (object) {
@@ -192,7 +196,7 @@ LINPIPE_VECTOR(Strings, std::string, str, "A vector of strings.");
 
 // Views, layers, documents, and corpora refer to each other, so their typemaps precede all of them.
 LINPIPE_REF_COUNTED_HIERARCHY(View, LabeledTokensView, LabeledTokenSpansView, PlainTextView, TokensView, TokenSpansView);
-%typemap(pytyping) View*, View&, const View*, const View&, Ref<View> "View";
+%typemap(pytyping) View*, View&, const View*, const View&, Ref<View>, Ref<const View> "View";
 LINPIPE_REF_COUNTED_HIERARCHY(Layer, LabeledTokensLayer, LabeledTokenSpansLayer, PlainTextLayer, TokensLayer, TokenSpansLayer);
 %typemap(pytyping) Layer*, Layer&, const Layer*, const Layer&, Ref<Layer> "Layer";
 LINPIPE_REF_COUNTED(Document);

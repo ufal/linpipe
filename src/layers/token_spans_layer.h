@@ -41,7 +41,7 @@ class TokenSpansLayer : public TypedLayer<TokenSpansLayer> {
   std::string to_html() const override;
 
  protected:
-  explicit TokenSpansLayer(std::string_view name = {}, Ref<TokensView> tokens_view = nullptr)
+  explicit TokenSpansLayer(std::string_view name = {}, Ref<const TokensView> tokens_view = nullptr)
       : TypedLayer(name.empty() ? TYPE : name), tokens_view_(std::move(tokens_view)) {}
 
   void from_json(Json& json, const Document* document) override;
@@ -52,7 +52,7 @@ class TokenSpansLayer : public TypedLayer<TokenSpansLayer> {
   friend TypedLayer;
 
  private:
-  Ref<TokensView> tokens_view_;
+  Ref<const TokensView> tokens_view_;
   std::vector<Range> spans_;
 };
 
