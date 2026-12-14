@@ -10,6 +10,7 @@
 #include "layers/plain_text_layer.h"
 #include "lib/doctest/doctest.h"
 #include "lib/json/json.h"
+#include "utils/timestamp.h"
 #include "views/plain_text_view.h"
 #include "views/tokens_view.h"
 
@@ -20,6 +21,11 @@ TEST_CASE("PlainTextLayer") {
   CHECK(plain_text->type() == "plain_text");
   CHECK(plain_text->name() == "plain_text");
   CHECK(make_ref<PlainTextLayer>("text")->name() == "text");
+
+  // The timestamp is set to the current time on construction.
+  std::string before = current_timestamp();
+  CHECK(make_ref<PlainTextLayer>()->timestamp() >= before);
+  CHECK(make_ref<PlainTextLayer>()->timestamp() <= current_timestamp());
 }
 
 TEST_CASE("PlainTextLayer Layer::create") {
@@ -124,6 +130,8 @@ TEST_CASE("PlainTextLayer View::to_layers") {
   REQUIRE(layers.size() == 1);
   const auto& copy = layers.back();
   CHECK(dynamic_cast<PlainTextLayer*>(copy.get()));
+  CHECK(copy->timestamp() > layer->timestamp());
+  copy->set_timestamp(layer->timestamp());
   CHECK(copy->to_json() == layer->to_json());
 }
 

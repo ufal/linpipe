@@ -155,6 +155,8 @@ class Layer {
   /**
    Return the creation time of the layer as an ISO 8601 date-time in UTC (e.g., 2026-01-01T12:00:00Z), empty if unknown.
 
+   The timestamp is set to the current time when the layer is created, unless it is loaded from JSON.
+
    Returns:
      the creation time of the layer as an ISO 8601 date-time in UTC (e.g., 2026-01-01T12:00:00Z), empty if unknown.*/
   const std::string& timestamp() const;

@@ -140,6 +140,8 @@ TEST_CASE("LabeledTokenSpansLayer JSON") {
   const auto* ner = add_labeled_token_spans(*doc, "ner", spans, "conll", {"PER", "", "LOC", ""});
 
   Json json = ner->to_json();
+  CHECK(json["timestamp"] == ner->timestamp());
+  json.erase("timestamp");
   CHECK(json == Json::parse(R"({"type": "labeled_token_spans", "name": "ner",
                                 "references": {"token_spans_view": "layer_name=entities:type=token_spans"},
                                 "tagset": "conll", "labels": ["PER", "", "LOC", ""]})"));
@@ -167,6 +169,7 @@ TEST_CASE("LabeledTokenSpansLayer JSON") {
 
   // Without labels and a tagset, only the reference is stored; empty labels are stored.
   auto unlabeled = make_ref<LabeledTokenSpansLayer>("unlabeled", spans->create_view<TokenSpansView>({}));
+  unlabeled->set_timestamp("");
   CHECK(unlabeled->to_json() == Json::parse(R"({"type": "labeled_token_spans", "name": "unlabeled",
                                                "references": {"token_spans_view": "layer_name=entities:type=token_spans"}})"));
   unlabeled->add_label("");

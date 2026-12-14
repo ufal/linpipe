@@ -38,10 +38,10 @@ class View : public RefCounted<View> {
   bool matches(std::span<const Selector> selectors) const;
 
   // New layers providing an equivalent view, in topological order, so that they can be added to a document one
-  // by one; the last layer provides the view and has the same name and metadata as layer(). It is a shallow copy,
-  // so it shares the views it refers to, which keep their layers alive. However, a referenced view of layer()
-  // itself cannot be shared, because the result must not depend on layer(); the views referring to such views
-  // must override to_layers, converting them to helper layers placed before the last one.
+  // by one; the last layer provides the view and has the current timestamp and the same name and other metadata
+  // as layer(). It is a shallow copy, so it shares the views it refers to, which keep their layers alive. However,
+  // a referenced view of layer() itself cannot be shared, because the result must not depend on layer(); the views
+  // referring to such views must override to_layers, converting them to helper layers placed before the last one.
   virtual std::vector<Ref<Layer>> to_layers() const = 0;
 
  protected:
@@ -51,8 +51,9 @@ class View : public RefCounted<View> {
   // override it to match additional selectors, but every view must still match its canonical selectors.
   virtual bool matches_selector(const Selector& selector) const;
 
-  // Helpers for to_layers: share a referenced view independent of layer(), i.e., not a view of it; copy the
-  // metadata of layer() to the last layer; and name a helper layer "{name}_{type}" after layer().
+  // Helpers for to_layers: share a referenced view independent of layer(), i.e., not a view of it; copy the name
+  // and other metadata except the timestamp of layer() to the last layer; and name a helper layer "{name}_{type}"
+  // after layer().
   template<std::derived_from<View> T>
   Ref<const T> share_independent(const T& view) const;
   Ref<Layer> with_layer_metadata(Ref<Layer> target) const;

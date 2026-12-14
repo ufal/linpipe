@@ -53,8 +53,9 @@ class Layer : public RefCounted<Layer> {
 
   virtual std::string_view type() const = 0;
 
-  // The name, model, license, and timestamp (an ISO 8601 date-time in UTC, e.g., 2026-01-01T12:00:00Z) of the
-  // layer; like all layer data, they can be modified only while the layer is not in a document.
+  // The name, model, license, and timestamp (an ISO 8601 date-time in UTC, e.g., 2026-01-01T12:00:00Z, set to the
+  // current time when the layer is constructed) of the layer; like all layer data, they can be modified only while
+  // the layer is not in a document.
   const std::string& name() const { return name_; }
   const std::string& model() const { return model_; }
   const std::string& license() const { return license_; }
@@ -74,7 +75,7 @@ class Layer : public RefCounted<Layer> {
   virtual std::string to_html() const = 0;
 
  protected:
-  explicit Layer(std::string_view name) : name_(name) {}
+  explicit Layer(std::string_view name);
 
   // A layer in a document cannot be modified, because other layers and views may depend on it; every method
   // modifying the layer must call this method first, which throws if the layer is in a document.

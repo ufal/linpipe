@@ -14,8 +14,11 @@
 #include "core/layer.h"
 #include "core/view.h"
 #include "utils/json_utils.h"
+#include "utils/timestamp.h"
 
 namespace linpipe {
+
+Layer::Layer(std::string_view name) : name_(name), timestamp_(current_timestamp()) {}
 
 Ref<Layer> Layer::create_from_json(Json& json, const Document* document) {
   auto type = json_extract<std::string>(json, "type");
@@ -28,7 +31,7 @@ Ref<Layer> Layer::create_from_json(Json& json, const Document* document) {
 void Layer::from_json(Json& json, const Document* /*document*/) {
   if (json.contains("model")) model_ = json_extract<std::string>(json, "model");
   if (json.contains("license")) license_ = json_extract<std::string>(json, "license");
-  if (json.contains("timestamp")) timestamp_ = json_extract<std::string>(json, "timestamp");
+  timestamp_ = json.contains("timestamp") ? json_extract<std::string>(json, "timestamp") : std::string();
 }
 
 void Layer::set_name(std::string_view name) {

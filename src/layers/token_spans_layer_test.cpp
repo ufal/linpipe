@@ -86,6 +86,8 @@ TEST_CASE("TokenSpansLayer JSON") {
   const auto* spans = add_token_spans(*doc, "entities", tokens);
 
   Json json = spans->to_json();
+  CHECK(json["timestamp"] == spans->timestamp());
+  json.erase("timestamp");
   CHECK(json == Json::parse(R"({"type": "token_spans", "name": "entities", "references": {"tokens_view": "layer_name=words:type=tokens"},
                                 "spans": [[0, 2], [0, 1], [2, 3], [2, 2]]})"));
 
@@ -118,6 +120,7 @@ TEST_CASE("TokenSpansLayer JSON") {
 
   // Without spans, only the reference is stored.
   auto no_spans = make_ref<TokenSpansLayer>("no_spans", tokens->create_view<TokensView>({}));
+  no_spans->set_timestamp("");
   CHECK(no_spans->to_json() == Json::parse(R"({"type": "token_spans", "name": "no_spans",
                                                "references": {"tokens_view": "layer_name=words:type=tokens"}})"));
 }
@@ -163,6 +166,8 @@ TEST_CASE("TokenSpansLayer View::to_layers") {
   const auto& copy = layers.back();
   CHECK(dynamic_cast<TokenSpansLayer*>(copy.get()));
   CHECK(copy->references() == std::vector<const Layer*>{words});
+  CHECK(copy->timestamp() >= spans->timestamp());
+  copy->set_timestamp(spans->timestamp());
   CHECK(copy->to_json() == spans->to_json());
 }
 

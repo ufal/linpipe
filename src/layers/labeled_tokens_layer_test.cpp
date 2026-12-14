@@ -85,6 +85,8 @@ TEST_CASE("LabeledTokensLayer JSON") {
   const auto* labeled = add_labeled_tokens(*doc, "ner", tokens);
 
   Json json = labeled->to_json();
+  CHECK(json["timestamp"] == labeled->timestamp());
+  json.erase("timestamp");
   CHECK(json == Json::parse(R"({"type": "labeled_tokens", "name": "ner", "references": {"tokens_view": "layer_name=words:type=tokens"},
                                 "tagset": "conll", "span_encoding": "BIO", "labels": ["B-PER", "", "O"]})"));
 
@@ -126,6 +128,7 @@ TEST_CASE("LabeledTokensLayer JSON") {
 
   // Without labels, a tagset, and a span encoding, only the reference is stored; empty labels are stored.
   auto unlabeled = make_ref<LabeledTokensLayer>("unlabeled", tokens->create_view<TokensView>({}));
+  unlabeled->set_timestamp("");
   CHECK(unlabeled->to_json() == Json::parse(R"({"type": "labeled_tokens", "name": "unlabeled",
                                                "references": {"tokens_view": "layer_name=words:type=tokens"}})"));
   unlabeled->add_label("");
