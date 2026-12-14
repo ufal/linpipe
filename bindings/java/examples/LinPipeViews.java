@@ -82,8 +82,9 @@ class LinPipeViews {
     System.out.println("Span labels view matches 'tagset=conll': " + entitiesView.matches("tagset=conll")
                        + " and 'tagset=': " + entitiesView.matches("tagset="));
 
-    // A view can be turned to a new standalone layer, which refers to the same layers as the view.
-    LabeledTokensLayer copy = (LabeledTokensLayer) nerView.to_layer();
+    // A view can be turned to new standalone layers, the last of which provides the view; they refer to the same layers as the view.
+    Layers copies = nerView.to_layers();
+    LabeledTokensLayer copy = (LabeledTokensLayer) copies.get(copies.size() - 1);
     List<String> copyLabels = new ArrayList<>();
     for (long i = 0; i < copy.num_tokens(); i++) copyLabels.add(copy.label(i));
     System.out.println("Layer created from a view has class " + copy.getClass().getSimpleName() + " and name " + copy.name()

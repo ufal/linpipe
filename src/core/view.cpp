@@ -33,4 +33,8 @@ Ref<Layer> View::with_layer_metadata(Ref<Layer> target) const {
   return target;
 }
 
+void View::set_helper_layer_name(Layer& layer) const {
+  layer.set_name(fmt::format("{}_{}", layer_->name(), layer.type()));
+}
+
 } // namespace linpipe

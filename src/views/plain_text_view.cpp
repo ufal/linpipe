@@ -12,10 +12,10 @@
 
 namespace linpipe {
 
-Ref<Layer> PlainTextView::to_layer() const {
+std::vector<Ref<Layer>> PlainTextView::to_layers() const {
   auto plain_text = make_ref<PlainTextLayer>(layer().name());
   plain_text->set_text(text());
-  return with_layer_metadata(std::move(plain_text));
+  return {with_layer_metadata(std::move(plain_text))};
 }
 
 } // namespace linpipe

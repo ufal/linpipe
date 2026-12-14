@@ -90,15 +90,20 @@ class View {
 
   %extend {
     /**
-     Create a new layer providing an equivalent view.
+     Create new layers providing an equivalent view.
 
-     The new layer has the name, model, license, and timestamp of [linpipe.View.layer][].
-     It is a shallow copy: it shares the views this view refers to (e.g.,
-     [linpipe.TokensView.plain_text_view][]), and their layers are not copied.
+     The new layers are in topological order, so they can be added to a document one
+     by one; the last one provides the equivalent view and has the same name and metadata
+     as [linpipe.View.layer][]. It is a shallow copy: it shares the views this view refers
+     to (e.g., [linpipe.TokensView.plain_text_view][]), and their layers are not copied.
+
+     However, the new layers never depend on [linpipe.View.layer][]: if this view refers
+     to another view of the same layer, the earlier new layers are helper layers created
+     from it, with the metadata of [linpipe.View.layer][] and the name `{name}_{type}`.
 
      Returns:
-       a new standalone layer, whose views are equivalent to this view.*/
-    Ref<Layer> to_layer() const { return $self->to_layer(); }
+       the new standalone layers, the last of which provides a view equivalent to this view.*/
+    RefVectorHandle<Layer, Document> to_layers() const { return RefVectorHandle<Layer, Document>($self->to_layers()); }
   }
 };
 

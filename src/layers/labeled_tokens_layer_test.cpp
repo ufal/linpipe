@@ -188,12 +188,14 @@ TEST_CASE("LabeledTokensLayer Layer::create_view") {
   CHECK(&doc->create_view(parse_selectors("labeled_tokens:span_encoding=BIO"))->layer() == labeled);
 }
 
-TEST_CASE("LabeledTokensLayer View::to_layer") {
+TEST_CASE("LabeledTokensLayer View::to_layers") {
   auto doc = make_ref<Document>();
   const auto* words = add_tokens(*doc, "words", {"John", "Smith", "sleeps", "."});
   const auto* labeled = add_labeled_tokens(*doc, "ner", words);
 
-  auto copy = labeled->create_view({})->to_layer();
+  auto layers = labeled->create_view({})->to_layers();
+  REQUIRE(layers.size() == 1);
+  const auto& copy = layers.back();
   const auto* copied = dynamic_cast<LabeledTokensLayer*>(copy.get());
   REQUIRE(copied);
   CHECK(copied->name() == "ner");

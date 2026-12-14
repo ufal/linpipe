@@ -70,7 +70,7 @@ from its document by [Document.del_layer][linpipe.Document.del_layer] can be
 modified and added to a document again.
 
 Views are immutable; a modifiable copy of the viewed data can be created by
-[View.to_layer][linpipe.View.to_layer].
+[View.to_layers][linpipe.View.to_layers].
 
 ### Language-Specific Notes
 

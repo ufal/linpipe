@@ -9,6 +9,7 @@
 
 #include "core/document.h"
 #include "layers/labeled_token_spans_layer.h"
+#include "layers/labeled_tokens_layer.h"
 #include "layers/token_spans_layer.h"
 #include "layers/tokens_layer.h"
 #include "lib/doctest/doctest.h"
@@ -38,6 +39,55 @@ const LabeledTokenSpansLayer* add_labeled_token_spans(Document& doc, std::string
   for (auto label : labels) layer->add_label(label);
   return &doc.add_layer(std::move(layer));
 }
+
+// Views of a layer of a different type, as provided for example by a labeled tokens layer with span-encoded labels.
+class TestTokenSpansView : public TokenSpansView {
+ public:
+  const TokensView& tokens_view() const override { return *tokens_view_; }
+  size_t num_spans() const override { return spans_.size(); }
+  Range span(ptrdiff_t index) const override { return spans_.at(index); }
+
+ protected:
+  TestTokenSpansView(const Layer& layer, Ref<const TokensView> tokens_view, std::vector<Range> spans)
+      : TokenSpansView(layer, {{"type", std::string(TYPE)}}), tokens_view_(std::move(tokens_view)), spans_(std::move(spans)) {}
+
+ private:
+  Ref<const TokensView> tokens_view_;
+  std::vector<Range> spans_;
+};
+
+class TestLabeledTokenSpansView : public LabeledTokenSpansView {
+ public:
+  const TokenSpansView& token_spans_view() const override { return *token_spans_view_; }
+  std::string_view tagset() const override { return "conll"; }
+  size_t num_spans() const override { return labels_.size(); }
+  std::string_view label(ptrdiff_t index) const override { return labels_.at(index); }
+
+ protected:
+  TestLabeledTokenSpansView(const Layer& layer, Ref<const TokenSpansView> token_spans_view, std::vector<std::string> labels)
+      : LabeledTokenSpansView(layer, {{"type", std::string(TYPE)}}), token_spans_view_(std::move(token_spans_view)),
+        labels_(std::move(labels)) {}
+
+ private:
+  Ref<const TokenSpansView> token_spans_view_;
+  std::vector<std::string> labels_;
+};
+
+// A view referring to another view of its own layer, which it converts to a helper layer.
+class ConvertingLabeledTokenSpansView : public TestLabeledTokenSpansView {
+ public:
+  std::vector<Ref<Layer>> to_layers() const override {
+    auto layers = token_spans_view().to_layers();
+    set_helper_layer_name(*layers.back());
+    auto labeled = make_ref<LabeledTokenSpansLayer>(layer().name(), layers.back()->create_view<TokenSpansView>({}), tagset());
+    for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_spans()); i++) labeled->add_label(label(i));
+    layers.push_back(with_layer_metadata(std::move(labeled)));
+    return layers;
+  }
+
+ protected:
+  using TestLabeledTokenSpansView::TestLabeledTokenSpansView;
+};
 
 } // namespace
 
@@ -166,12 +216,14 @@ TEST_CASE("LabeledTokenSpansLayer Layer::create_view") {
   CHECK(&doc->create_view(parse_selectors("labeled_token_spans:tagset=conll"))->layer() == ner);
 }
 
-TEST_CASE("LabeledTokenSpansLayer View::to_layer") {
+TEST_CASE("LabeledTokenSpansLayer View::to_layers") {
   auto doc = make_ref<Document>();
   const auto* spans = add_token_spans(*doc);
   const auto* ner = add_labeled_token_spans(*doc, "ner", spans, "conll", {"PER", "PER", "LOC"});
 
-  auto copy = ner->create_view({})->to_layer();
+  auto layers = ner->create_view({})->to_layers();
+  REQUIRE(layers.size() == 1);
+  const auto& copy = layers.back();
   const auto* copied = dynamic_cast<LabeledTokenSpansLayer*>(copy.get());
   REQUIRE(copied);
   CHECK(copied->name() == "ner");
@@ -179,6 +231,46 @@ TEST_CASE("LabeledTokenSpansLayer View::to_layer") {
   CHECK(copied->tagset() == "conll");
   CHECK(copied->num_spans() == 4);
   for (ptrdiff_t i = 0; i < 4; i++) CHECK(copied->label(i) == ner->label(i));
+}
+
+TEST_CASE("LabeledTokenSpansView::to_layers of a view referring to a view of its own layer") {
+  auto doc = make_ref<Document>();
+  auto tokens = make_ref<TokensLayer>("words");
+  for (const auto* token : {"John", "Smith", "visited", "Prague", "."}) tokens->add_token(token);
+  const auto& words = doc->add_layer(std::move(tokens));
+  auto labeled_tokens = make_ref<LabeledTokensLayer>("ner", words.create_view<TokensView>({}), "conll", SpanEncoding::BIO);
+  for (const auto* label : {"B-PER", "I-PER", "O", "B-LOC", "O"}) labeled_tokens->add_label(label);
+  labeled_tokens->set_model("LinPipe");
+  const auto& ner = doc->add_layer(std::move(labeled_tokens));
+  auto spans = make_ref<TestTokenSpansView>(ner, Ref(&ner.tokens_view()), std::vector<Range>{{0, 2}, {3, 4}});
+
+  // The token spans are a view of the labeled tokens layer too, so they cannot be shared.
+  CHECK_THROWS_AS(make_ref<TestLabeledTokenSpansView>(ner, spans, std::vector<std::string>{"PER", "LOC"})->to_layers(), LinPipeError);
+
+  // A view overriding to_layers can convert them to a helper layer, sharing the tokens.
+  auto layers = make_ref<ConvertingLabeledTokenSpansView>(ner, spans, std::vector<std::string>{"PER", "LOC"})->to_layers();
+  REQUIRE(layers.size() == 2);
+  const auto* helper = dynamic_cast<const TokenSpansLayer*>(layers[0].get());
+  const auto* labeled = dynamic_cast<const LabeledTokenSpansLayer*>(layers[1].get());
+  REQUIRE(helper);
+  REQUIRE(labeled);
+  CHECK(helper->name() == "ner_token_spans");
+  CHECK(helper->model() == "LinPipe");
+  CHECK(helper->references() == std::vector<const Layer*>{&words});
+  CHECK(helper->num_spans() == 2);
+  CHECK(helper->span(1) == Range{3, 4});
+  CHECK(labeled->name() == "ner");
+  CHECK(labeled->model() == "LinPipe");
+  CHECK(labeled->references() == std::vector<const Layer*>{helper});
+  CHECK(labeled->label(1) == "LOC");
+
+  // After removing the original layer, the layers can be added to the document in order.
+  spans.reset();
+  CHECK(doc->del_layer(parse_selectors("name=ner")).get() == &ner);
+  for (auto& layer : layers) doc->add_layer(layer);
+  CHECK(doc->layers()[1].get() == helper);
+  CHECK(doc->layers()[2].get() == labeled);
+  CHECK(labeled->to_json()["references"]["token_spans_view"] == "layer_name=ner_token_spans:type=token_spans");
 }
 
 } // namespace linpipe

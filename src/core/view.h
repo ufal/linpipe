@@ -37,9 +37,12 @@ class View : public RefCounted<View> {
   // (with the prefix removed), every other one must be matched by matches_selector.
   bool matches(std::span<const Selector> selectors) const;
 
-  // A new layer providing an equivalent view, with the name, model, license, and timestamp of layer(); it is
-  // a shallow copy, so it shares the views it refers to, which keep their layers alive.
-  virtual Ref<Layer> to_layer() const = 0;
+  // New layers providing an equivalent view, in topological order, so that they can be added to a document one
+  // by one; the last layer provides the view and has the same name and metadata as layer(). It is a shallow copy,
+  // so it shares the views it refers to, which keep their layers alive. However, a referenced view of layer()
+  // itself cannot be shared, because the result must not depend on layer(); the views referring to such views
+  // must override to_layers, converting them to helper layers placed before the last one.
+  virtual std::vector<Ref<Layer>> to_layers() const = 0;
 
  protected:
   View(const Layer& layer, std::vector<Selector> selectors) : layer_(&layer), selectors_(std::move(selectors)) {}
@@ -48,13 +51,26 @@ class View : public RefCounted<View> {
   // override it to match additional selectors, but every view must still match its canonical selectors.
   virtual bool matches_selector(const Selector& selector) const;
 
-  // A helper for to_layer, copying the metadata of layer() to a layer.
+  // Helpers for to_layers: share a referenced view independent of layer(), i.e., not a view of it; copy the
+  // metadata of layer() to the last layer; and name a helper layer "{name}_{type}" after layer().
+  template<std::derived_from<View> T>
+  Ref<const T> share_independent(const T& view) const;
   Ref<Layer> with_layer_metadata(Ref<Layer> target) const;
+  void set_helper_layer_name(Layer& layer) const;
 
  private:
   Ref<const Layer> layer_;
   std::vector<Selector> selectors_;
 };
+
+template<std::derived_from<View> T>
+Ref<const T> View::share_independent(const T& view) const {
+  if (&view.layer() == layer_.get())
+    throw LinPipeError("Cannot convert the '{}' view of the layer '{}:name={}' to layers, because it refers to another view of "
+                       "the same layer; such a view must override to_layers",
+                       type(), layer_->type(), layer_->name());
+  return Ref(&view);
+}
 
 template<typename T, typename Base = View>
 class TypedView : public Base {
