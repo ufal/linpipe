@@ -29,7 +29,6 @@ Ref<Layer> View::with_layer_metadata(Ref<Layer> target) const {
   target->set_name(layer_->name());
   target->set_model(layer_->model());
   target->set_license(layer_->license());
-  target->set_timestamp(layer_->timestamp());
   return target;
 }
 

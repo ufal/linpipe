@@ -94,6 +94,8 @@ TEST_CASE("TokenSegmentsLayer JSON") {
   const auto* sentences = add_sentences(*doc, "sentences", words);
 
   Json json = sentences->to_json();
+  CHECK(json["timestamp"] == sentences->timestamp());
+  json.erase("timestamp");
   CHECK(json == Json::parse(R"({"type": "token_segments", "name": "sentences", "references": {"tokens_view": "layer_name=words:type=tokens"},
                                 "kind": "sentences", "segment_ends": [3, 7]})"));
 
@@ -124,6 +126,7 @@ TEST_CASE("TokenSegmentsLayer JSON") {
 
   // Without a kind and segments, only the reference is stored.
   auto no_segments = make_ref<TokenSegmentsLayer>("no_segments", words->create_view<TokensView>({}));
+  no_segments->set_timestamp("");
   CHECK(no_segments->to_json() == Json::parse(R"({"type": "token_segments", "name": "no_segments",
                                                   "references": {"tokens_view": "layer_name=words:type=tokens"}})"));
 }
@@ -209,6 +212,8 @@ TEST_CASE("TokenSegmentsLayer View::to_layers") {
   const auto& copy = layers.back();
   CHECK(dynamic_cast<TokenSegmentsLayer*>(copy.get()));
   CHECK(copy->references() == std::vector<const Layer*>{words});
+  CHECK(copy->timestamp() >= sentences->timestamp());
+  copy->set_timestamp(sentences->timestamp());
   CHECK(copy->to_json() == sentences->to_json());
 }
 

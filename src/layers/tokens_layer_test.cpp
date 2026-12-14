@@ -101,6 +101,8 @@ TEST_CASE("TokensLayer JSON") {
   const auto* tokens = add_tokens(*doc, "words", text);
 
   Json json = tokens->to_json();
+  CHECK(json["timestamp"] == tokens->timestamp());
+  json.erase("timestamp");
   CHECK(json == Json::parse(R"({"type": "tokens", "name": "words", "references": {"plain_text_view": "layer_name=text:type=plain_text"},
                                 "tokens": [null, "World", "!"], "ranges": [[0, 5], [6, 11]]})"));
 
@@ -211,11 +213,15 @@ TEST_CASE("TokensLayer View::to_layers") {
   const auto& copy = layers.back();
   CHECK(dynamic_cast<TokensLayer*>(copy.get()));
   CHECK(copy->references() == std::vector<const Layer*>{text});
+  CHECK(copy->timestamp() >= tokens->timestamp());
+  copy->set_timestamp(tokens->timestamp());
   CHECK(copy->to_json() == tokens->to_json());
 
   auto unreferenced = make_ref<TokensLayer>("other_words");
   unreferenced->add_token("hi");
-  CHECK(unreferenced->create_view({})->to_layers().back()->to_json() == unreferenced->to_json());
+  auto unreferenced_copy = unreferenced->create_view({})->to_layers().back();
+  unreferenced_copy->set_timestamp(unreferenced->timestamp());
+  CHECK(unreferenced_copy->to_json() == unreferenced->to_json());
 }
 
 } // namespace linpipe
