@@ -31,6 +31,12 @@ dependencies = [
 
 [project.optional-dependencies]
 torch = ["minnt[torch] >= 1.1"]
+# Dependencies of individual models; PyTorch must be installed separately or via the [torch] extra.
+nametag4 = [
+  "seqeval",
+  "tokenizers",
+  "transformers",
+]
 
 [project.urls]
 Homepage = "https://linpipe.org"

@@ -8,14 +8,21 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """Entry point for `python -m linpipe.training.nametag4`."""
 
+import importlib.metadata
+
 import linpipe
 import minnt
+import seqeval.metrics
+import tokenizers
 import torch
+import transformers
 
 
 def main(argv: list[str] | None = None) -> None:
     print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()},"
           f" torch version {torch.__version__} and minnt version {minnt.__version__}")
+    print(f"Using transformers {transformers.__version__}, tokenizers {tokenizers.__version__}"
+          f" and seqeval {importlib.metadata.version(seqeval.__name__)}")
 
 
 if __name__ == "__main__":
