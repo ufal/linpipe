@@ -195,9 +195,9 @@ LINPIPE_REF_COUNTED_FACTORY(Base, Types)
 LINPIPE_VECTOR(Strings, std::string, str, "A vector of strings.");
 
 // Views, layers, documents, and corpora refer to each other, so their typemaps precede all of them.
-LINPIPE_REF_COUNTED_HIERARCHY(View, LabeledTokensView, LabeledTokenSpansView, PlainTextView, TokensView, TokenSpansView);
+LINPIPE_REF_COUNTED_HIERARCHY(View, LabeledTokensView, LabeledTokenSpansView, PlainTextView, TokensView, TokenSegmentsView, TokenSpansView);
 %typemap(pytyping) View*, View&, const View*, const View&, Ref<View>, Ref<const View> "View";
-LINPIPE_REF_COUNTED_HIERARCHY(Layer, LabeledTokensLayer, LabeledTokenSpansLayer, PlainTextLayer, TokensLayer, TokenSpansLayer);
+LINPIPE_REF_COUNTED_HIERARCHY(Layer, LabeledTokensLayer, LabeledTokenSpansLayer, PlainTextLayer, TokensLayer, TokenSegmentsLayer, TokenSpansLayer);
 %typemap(pytyping) Layer*, Layer&, const Layer*, const Layer&, Ref<Layer> "Layer";
 LINPIPE_REF_COUNTED(Document);
 %typemap(pytyping) Document*, Document&, const Document*, const Document&, Ref<Document> "Document";

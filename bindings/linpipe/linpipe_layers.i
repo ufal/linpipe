@@ -14,6 +14,7 @@
 #include "layers/labeled_token_spans_layer.h"
 #include "layers/labeled_tokens_layer.h"
 #include "layers/plain_text_layer.h"
+#include "layers/token_segments_layer.h"
 #include "layers/token_spans_layer.h"
 #include "layers/tokens_layer.h"
 #include "lib/json/json.h"
@@ -463,6 +464,123 @@ class LabeledTokensLayer : public Layer {
 
   /**
    Remove all labels.
+
+   Raises:
+     LinPipeError: if the layer is in a document.*/
+  void clear();
+};
+
+/**
+ A layer containing segments of tokens of a tokens view, e.g., sentences or paragraphs.
+
+ The segments are non-empty half-open ranges of token indices, which follow
+ each other without gaps starting at the first token, so they are added just
+ by their ends; the tokens after the end of the last segment belong to no
+ segment. Because the segments are ranges of token indices, the tokens and
+ the labels of any layer indexed by the same tokens view (e.g.,
+ [linpipe.LabeledTokensLayer][]) can be accessed directly by the token indices
+ of a segment. The kind of the segments (e.g., `sentences` or `paragraphs`)
+ distinguishes different segmentations of the same tokens.
+
+ The token segments layer provides a `token_segments` view, which accepts the
+ `ref` and `kind` selectors described in [linpipe.TokenSegmentsView][]; for
+ example, `token_segments:kind=sentences` selects sentences, and
+ `token_segments:ref=layer_name=words` selects segments of the tokens of the
+ layer named `words`. The layer itself also matches these selectors (see
+ [linpipe.Layer.matches][]).*/
+class TokenSegmentsLayer : public Layer {
+ public:
+  LINPIPE_PYI_SIGNATURE(TokenSegmentsLayer.__init__(name: "str", tokens_view: "TokensView", kind: "str"=""))
+  %extend {
+    /**
+     Create a token segments layer without segments.
+
+     The tokens view and the kind can be set only in the constructor.
+
+     Args:
+       name: the name of the layer; the layer type is used when empty.
+       tokens_view: the tokens view the segments consist of; it must be a view of
+         a layer of the same document, which the layer keeps alive.
+       kind: the kind of the segments (e.g., `sentences` or `paragraphs`), empty when unknown.*/
+    TokenSegmentsLayer(LINPIPE_STRING_VIEW name, const TokensView& tokens_view, LINPIPE_STRING_VIEW kind = "") {
+      return make_ref<TokenSegmentsLayer>(name, Ref(&tokens_view), kind).release();
+    }
+  }
+
+  LINPIPE_STRING_VIEW type() const;
+  std::string to_html() const;
+
+  /**
+   Return the tokens view the segments consist of.
+
+   Returns:
+     the tokens view the segments consist of.
+
+   Raises:
+     LinPipeError: if the layer has no tokens view, which happens only for
+       an empty layer created by [linpipe.Layer.create][].*/
+  const TokensView& tokens_view() const;
+
+  /**
+   Return the kind of the segments.
+
+   Returns:
+     the kind of the segments (e.g., `sentences` or `paragraphs`), or an empty string when unknown.*/
+  LINPIPE_STRING_VIEW kind() const;
+
+  /**
+   Return the number of segments.
+
+   Returns:
+     the number of segments.*/
+  size_t num_segments() const;
+
+  /**
+   Return the segment at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the segment.
+
+   Returns:
+     the segment at the given index, as a half-open range of token indices.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  Range segment(ptrdiff_t index) const;
+
+  /**
+   Return the index of the segment containing the given token.
+
+   Negative indices count from the end of the tokens.
+
+   Args:
+     token: the index of the token.
+
+   Returns:
+     the index of the segment containing the token.
+
+   Raises:
+     LinPipeError: if the token index is out of range, or if the token belongs
+       to no segment.*/
+  size_t token_to_segment(ptrdiff_t token) const;
+
+  /**
+   Append a segment, starting at the end of the last segment (or at the first
+   token) and ending before the given token.
+
+   Args:
+     end: the token index the segment ends before.
+
+   Raises:
+     LinPipeError: if the end does not follow the end of the last segment, or
+       exceeds the number of tokens of the tokens view, or if the layer is in
+       a document.*/
+  void add_segment(size_t end);
+
+  /**
+   Remove all segments.
 
    Raises:
      LinPipeError: if the layer is in a document.*/

@@ -27,6 +27,12 @@ ner = linpipe.LabeledTokensLayer("ner", tokens.create_view("tokens"), "conll", "
 ner.add_label("B-PER")
 ner = document.add_layer(ner)
 
+sentences = linpipe.TokenSegmentsLayer("sentences", tokens.create_view("tokens"), "sentences")
+for i in range(tokens.num_tokens()):
+    if tokens.token(i) == "." or i + 1 == tokens.num_tokens():
+        sentences.add_segment(i + 1)
+sentences = document.add_layer(sentences)
+
 spans = linpipe.TokenSpansLayer("entities", tokens.create_view("tokens"))
 spans.add_span(linpipe.Range(0, min(2, tokens.num_tokens())))
 spans = document.add_layer(spans)
@@ -49,6 +55,16 @@ ner_view = document.create_view("labeled_tokens:tagset=conll:span_encoding=BIO")
 assert isinstance(ner_view, linpipe.LabeledTokensView)
 print(f"Labels of the {ner_view.tagset()} tagset in the {ner_view.span_encoding()} encoding:",
       [ner_view.label(i) for i in range(ner_view.num_tokens())], "with selectors", ner_view.selectors())
+
+# Segments are ranges of token indices, so the labels of the same tokens (guaranteed by the "ref" selector)
+# are accessed by the same indices.
+sentences_view = document.create_view("token_segments:kind=sentences:ref=layer_name=words")
+assert isinstance(sentences_view, linpipe.TokenSegmentsView)
+sentence_labels_view = document.create_view("labeled_tokens:tagset=conll:ref=layer_name=words")
+for s in range(sentences_view.num_segments()):
+    sentence = sentences_view.segment(s)
+    print(f"Sentence {s}:",
+          [(sentences_view.tokens_view().token(i), sentence_labels_view.label(i)) for i in range(sentence.start(), sentence.end())])
 
 spans_view = document.create_view("token_spans")
 assert isinstance(spans_view, linpipe.TokenSpansView)

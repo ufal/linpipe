@@ -20,6 +20,7 @@ static RefVectorHandle<Layer, Document> linpipe_layer_references(const std::vect
 #include "views/labeled_token_spans_view.h"
 #include "views/labeled_tokens_view.h"
 #include "views/plain_text_view.h"
+#include "views/token_segments_view.h"
 #include "views/token_spans_view.h"
 #include "views/tokens_view.h"
 %}
@@ -256,6 +257,84 @@ class LabeledTokensView : public View {
    Raises:
      LinPipeError: if the index is out of range.*/
   virtual LINPIPE_STRING_VIEW label(ptrdiff_t index) const = 0;
+};
+
+/**
+ A view providing segments of tokens, e.g., sentences or paragraphs.
+
+ The segments are non-empty half-open ranges of token indices of a tokens view,
+ which follow each other without gaps starting at the first token; the tokens
+ after the end of the last segment belong to no segment. Because the segments
+ are ranges of token indices, the tokens and the labels of any layer indexed by
+ the same tokens view (e.g., [linpipe.LabeledTokensView][]) can be accessed
+ directly by the token indices of a segment.
+
+ Additionally to its canonical selectors, the view matches any number of `ref`
+ selectors, whose values are selectors its tokens view must match (see
+ [linpipe.View.matches][]); for example, `ref=layer_name=words` matches segments
+ of the tokens of the layer named `words`, and a literal colon in the value is
+ written as `::`, e.g., `ref=layer_name=words::tokens`. The canonical selectors
+ contain the `kind` when not empty, but the `kind` selector is matched against
+ the property of the view, so it matches also the empty kind. For example,
+ `token_segments:kind=sentences` matches sentences, and `token_segments:kind=`
+ segments of an unknown kind.*/
+class TokenSegmentsView : public View {
+ public:
+  /**
+   Return the tokens view the segments consist of.
+
+   Returns:
+     the tokens view the segments consist of.
+
+   Raises:
+     LinPipeError: if the layer has no tokens view, which happens only for
+       an empty layer created by [linpipe.Layer.create][].*/
+  virtual const TokensView& tokens_view() const = 0;
+
+  /**
+   Return the kind of the segments.
+
+   Returns:
+     the kind of the segments (e.g., `sentences` or `paragraphs`), or an empty string when unknown.*/
+  virtual LINPIPE_STRING_VIEW kind() const = 0;
+
+  /**
+   Return the number of segments.
+
+   Returns:
+     the number of segments.*/
+  virtual size_t num_segments() const = 0;
+
+  /**
+   Return the segment at the given index.
+
+   Negative indices count from the end.
+
+   Args:
+     index: the index of the segment.
+
+   Returns:
+     the segment at the given index, as a half-open range of token indices.
+
+   Raises:
+     LinPipeError: if the index is out of range.*/
+  virtual Range segment(ptrdiff_t index) const = 0;
+
+  /**
+   Return the index of the segment containing the given token.
+
+   Negative indices count from the end of the tokens.
+
+   Args:
+     token: the index of the token.
+
+   Returns:
+     the index of the segment containing the token.
+
+   Raises:
+     LinPipeError: if the token index is out of range, or if the token belongs
+       to no segment.*/
+  virtual size_t token_to_segment(ptrdiff_t token) const = 0;
 };
 
 /**
