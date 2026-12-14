@@ -34,11 +34,14 @@ venv: $(VENV)
 linpipe: | $(VENV)
 	$(MAKE) -C ../bindings/pypi prepare
 	venv/bin/pip install -Cbuild-dir= ../bindings/pypi
-# Extras for einstall; use `make einstall EXTRAS=` to skip installing PyTorch
-# when a suitable PyTorch build is already installed in the venv.
-EXTRAS ?= [torch]
+# TORCH chooses PyTorch backend for einstall, modifiable with `make einstall TORCH=...`. Possible values:
+# - pypi: default version from PyPI
+# - cpu, cu134, rocm10.0, ...: use --extra-index-url for the given backend
+# - when empty, don't install PyTorch
+TORCH ?= pypi
+TORCH_URL = $(if $(filter-out pypi,$(TORCH)),--extra-index-url=https://download.pytorch.org/whl/$(TORCH))
 einstall: linpipe | $(VENV)
-	venv/bin/pip install --no-build-isolation -ve ".$(EXTRAS)"
+	venv/bin/pip install $(TORCH_URL) --no-build-isolation -ve ".$(if $(TORCH),[torch])"
 
 .PHONY: lint
 lint: | $(VENV)
