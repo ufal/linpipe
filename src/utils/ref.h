@@ -23,7 +23,7 @@ template<typename T, typename U>
 Ref<T> static_ref_cast(Ref<U> ref) noexcept;
 
 // A base of the intrusively reference-counted objects of the hierarchy rooted at Root, which must derive from it
-// directly and have a virtual destructor. The objects should have protected constructors, so that they can be
+// directly and have a virtual destructor. The objects must have protected constructors, so that they can be
 // created only by make_ref; they are deleted when the last Ref to them is destroyed, and they cannot be copied
 // or moved. The number of live objects of the hierarchy is tracked, without any contention among threads.
 template<typename Root>
@@ -138,9 +138,10 @@ Ref<T> static_ref_cast(Ref<U> ref) noexcept {
   return Ref<T>(static_cast<T*>(std::exchange(ref.ptr_, nullptr)), typename Ref<T>::Adopt{});
 }
 
-// Create a new T, whose constructors can be protected, and return the only Ref to it.
+// Create a new T, whose constructors must be protected, and return the only Ref to it.
 template<typename T, typename... Args>
 Ref<T> make_ref(Args&&... args) {
+  static_assert(!std::is_constructible_v<T, Args&&...>, "RefCounted objects must have protected constructors");
   struct Made final : T {
     explicit Made(Args&&... args) : T(std::forward<Args>(args)...) {}
   };
