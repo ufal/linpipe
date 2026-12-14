@@ -18,6 +18,8 @@ import cz.cuni.mff.ufal.linpipe.LinPipeError;
 import cz.cuni.mff.ufal.linpipe.PlainTextLayer;
 import cz.cuni.mff.ufal.linpipe.PlainTextView;
 import cz.cuni.mff.ufal.linpipe.Range;
+import cz.cuni.mff.ufal.linpipe.TokenSegmentsLayer;
+import cz.cuni.mff.ufal.linpipe.TokenSegmentsView;
 import cz.cuni.mff.ufal.linpipe.TokenSpansLayer;
 import cz.cuni.mff.ufal.linpipe.TokenSpansView;
 import cz.cuni.mff.ufal.linpipe.TokensLayer;
@@ -44,6 +46,11 @@ class LinPipeViews {
     ner.add_label("B-PER");
     document.add_layer(ner);
 
+    TokenSegmentsLayer sentences = new TokenSegmentsLayer("sentences", (TokensView) tokens.create_view("tokens"), "sentences");
+    for (long i = 0; i < tokens.num_tokens(); i++)
+      if (tokens.token(i).equals(".") || i + 1 == tokens.num_tokens()) sentences.add_segment(i + 1);
+    document.add_layer(sentences);
+
     TokenSpansLayer spans = new TokenSpansLayer("entities", (TokensView) tokens.create_view("tokens"));
     spans.add_span(new Range(0, Math.min(2, tokens.num_tokens())));
     spans = (TokenSpansLayer) document.add_layer(spans);
@@ -68,6 +75,19 @@ class LinPipeViews {
     for (long i = 0; i < nerView.num_tokens(); i++) labels.add(nerView.label(i));
     System.out.println("Labels of the " + nerView.tagset() + " tagset in the " + nerView.span_encoding() + " encoding: " + labels
                        + " with selectors " + nerView.selectors());
+
+    // Segments are ranges of token indices, so the labels of the same tokens (guaranteed by the "ref" selector)
+    // are accessed by the same indices.
+    TokenSegmentsView sentencesView = (TokenSegmentsView) document.create_view("token_segments:kind=sentences:ref=layer_name=words");
+    LabeledTokensView sentenceLabelsView =
+      (LabeledTokensView) document.create_view("labeled_tokens:tagset=conll:ref=layer_name=words");
+    for (long s = 0; s < sentencesView.num_segments(); s++) {
+      Range sentence = sentencesView.segment(s);
+      List<String> tagged = new ArrayList<>();
+      for (long i = sentence.start(); i < sentence.end(); i++)
+        tagged.add(sentencesView.tokens_view().token(i) + "/" + sentenceLabelsView.label(i));
+      System.out.println("Sentence " + s + ": " + tagged);
+    }
 
     TokenSpansView spansView = (TokenSpansView) document.create_view("token_spans");
     List<String> spanList = new ArrayList<>();

@@ -13,6 +13,7 @@
 #include "layers/labeled_token_spans_layer.h"
 #include "layers/labeled_tokens_layer.h"
 #include "layers/plain_text_layer.h"
+#include "layers/token_segments_layer.h"
 #include "layers/token_spans_layer.h"
 #include "layers/tokens_layer.h"
 
@@ -22,6 +23,7 @@ Ref<Layer> Layer::create(std::string_view type, std::string_view name) {
   if (type == LabeledTokenSpansLayer::TYPE) return make_ref<LabeledTokenSpansLayer>(name);
   if (type == LabeledTokensLayer::TYPE) return make_ref<LabeledTokensLayer>(name);
   if (type == PlainTextLayer::TYPE) return make_ref<PlainTextLayer>(name);
+  if (type == TokenSegmentsLayer::TYPE) return make_ref<TokenSegmentsLayer>(name);
   if (type == TokenSpansLayer::TYPE) return make_ref<TokenSpansLayer>(name);
   if (type == TokensLayer::TYPE) return make_ref<TokensLayer>(name);
 
