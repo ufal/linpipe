@@ -34,8 +34,11 @@ venv: $(VENV)
 linpipe: | $(VENV)
 	$(MAKE) -C ../bindings/pypi prepare
 	venv/bin/pip install -Cbuild-dir= ../bindings/pypi
+# Extras for einstall; use `make einstall EXTRAS=` to skip installing PyTorch
+# when a suitable PyTorch build is already installed in the venv.
+EXTRAS ?= [torch]
 einstall: linpipe | $(VENV)
-	venv/bin/pip install --no-build-isolation -ve .
+	venv/bin/pip install --no-build-isolation -ve ".$(EXTRAS)"
 
 .PHONY: lint
 lint: | $(VENV)

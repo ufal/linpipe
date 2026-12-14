@@ -9,10 +9,13 @@
 """Entry point for `python -m linpipe.training.nametag4`."""
 
 import linpipe
+import minnt
+import torch
 
 
 def main(argv: list[str] | None = None) -> None:
-    print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()}")
+    print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()},"
+          f" torch version {torch.__version__} and minnt version {minnt.__version__}")
 
 
 if __name__ == "__main__":

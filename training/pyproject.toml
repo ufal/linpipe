@@ -25,9 +25,12 @@ classifiers = [
 ]
 requires-python = ">= 3.11"
 dependencies = [
-  # Minnt framework for training
+  # Minnt framework for training; PyTorch is installed separately or via the [torch] extra
   "minnt >= 1.1",
 ]
+
+[project.optional-dependencies]
+torch = ["minnt[torch] >= 1.1"]
 
 [project.urls]
 Homepage = "https://linpipe.org"
