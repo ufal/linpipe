@@ -113,14 +113,16 @@ TEST_CASE("PlainTextLayer Layer::create_from_json") {
   CHECK_THROWS_AS(create_from_json(Json{{"type", "plain_text"}, {"name", "text"}, {"text", "hello world"}, {"model", 42}}), LinPipeError);
 }
 
-TEST_CASE("PlainTextLayer View::to_layer") {
+TEST_CASE("PlainTextLayer View::to_layers") {
   auto layer = make_ref<PlainTextLayer>("text");
   layer->set_text("hello world");
   layer->set_model("LinPipe");
   layer->set_license("CC BY-SA");
   layer->set_timestamp("2026-01-01T12:00:00Z");
 
-  auto copy = layer->create_view({})->to_layer();
+  auto layers = layer->create_view({})->to_layers();
+  REQUIRE(layers.size() == 1);
+  const auto& copy = layers.back();
   CHECK(dynamic_cast<PlainTextLayer*>(copy.get()));
   CHECK(copy->to_json() == layer->to_json());
 }

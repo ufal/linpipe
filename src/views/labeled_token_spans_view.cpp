@@ -18,10 +18,10 @@ bool LabeledTokenSpansView::matches_selector(const Selector& selector) const {
   return View::matches_selector(selector);
 }
 
-Ref<Layer> LabeledTokenSpansView::to_layer() const {
-  auto labeled = make_ref<LabeledTokenSpansLayer>(layer().name(), Ref(&token_spans_view()), tagset());
+std::vector<Ref<Layer>> LabeledTokenSpansView::to_layers() const {
+  auto labeled = make_ref<LabeledTokenSpansLayer>(layer().name(), share_independent(token_spans_view()), tagset());
   for (ptrdiff_t i = 0; i < static_cast<ptrdiff_t>(num_spans()); i++) labeled->add_label(label(i));
-  return with_layer_metadata(std::move(labeled));
+  return {with_layer_metadata(std::move(labeled))};
 }
 
 } // namespace linpipe

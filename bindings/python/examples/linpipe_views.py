@@ -61,8 +61,10 @@ print("Span labels:", [entities_view.label(i) for i in range(entities_view.num_s
 print("Span labels view matches 'tagset=conll':", entities_view.matches("tagset=conll"),
       "and 'tagset=':", entities_view.matches("tagset="))
 
-# A view can be turned to a new standalone layer, which refers to the same layers as the view.
-copy = ner_view.to_layer()
+# A view can be turned to new standalone layers, the last of which provides the view; they refer to the same layers as the view.
+layers = ner_view.to_layers()
+assert len(layers) == 1
+copy = layers[-1]
 assert isinstance(copy, linpipe.LabeledTokensLayer)
 print("Layer created from a view has class", type(copy).__name__, "and name", copy.name(),
       "and its labels are", [copy.label(i) for i in range(copy.num_tokens())])

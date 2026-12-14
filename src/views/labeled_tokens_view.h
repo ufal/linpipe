@@ -31,7 +31,7 @@ class LabeledTokensView : public TypedView<LabeledTokensView> {
   // The labels can be empty, which is the default for tokens without a label.
   virtual std::string_view label(ptrdiff_t index) const = 0;
 
-  Ref<Layer> to_layer() const override;
+  std::vector<Ref<Layer>> to_layers() const override;
 
  protected:
   LabeledTokensView(const Layer& layer, std::vector<Selector> selectors) : TypedView(layer, std::move(selectors)) {}
