@@ -40,14 +40,8 @@ linpipe: | $(VENV)
 # - when empty, don't install PyTorch
 TORCH ?= pypi
 TORCH_URL = $(if $(filter-out pypi,$(TORCH)),--extra-index-url=https://download.pytorch.org/whl/$(TORCH))
-# MODELS lists the models whose dependencies (extras of the same name) einstall installs,
-# modifiable with `make einstall MODELS="..."`; when empty, no model dependencies are installed.
-MODELS ?=
-EXTRAS = $(subst $(SPACE),$(COMMA),$(strip $(if $(TORCH),torch) $(MODELS)))
-COMMA := ,
-SPACE := $(subst ,, )
 einstall: linpipe | $(VENV)
-	venv/bin/pip install $(TORCH_URL) --no-build-isolation -ve ".$(if $(EXTRAS),[$(EXTRAS)])"
+	venv/bin/pip install $(TORCH_URL) --no-build-isolation -ve ".$(if $(TORCH),[torch])"
 
 .PHONY: lint
 lint: | $(VENV)

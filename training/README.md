@@ -30,17 +30,3 @@ hardware, or skip it if you do not need it.
   ```
   pip install linpipe.training
   ```
-
-### Model-specific dependencies
-
-Training individual models may require additional packages, which are
-available as extras named after the model. For example, to install the
-dependencies needed to train NameTag 4, use
-```
-pip install "linpipe.training[nametag4]"
-```
-These extras do not install PyTorch, so combine them with the `[torch]` extra
-if you want it installed automatically:
-```
-pip install "linpipe.training[torch,nametag4]"
-```
