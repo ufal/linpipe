@@ -75,8 +75,8 @@ class Evaluation:
           ValueError: if the corpora have a different number of documents or cannot be compared.
           LinPipeError: if a document does not provide a selected view.
         """
-        if len(gold.documents) != len(system.documents):
-            raise ValueError(f"The gold corpus has {len(gold.documents)} documents, but the system one {len(system.documents)}")
+        if len(gold.documents()) != len(system.documents()):
+            raise ValueError(f"The gold corpus has {len(gold.documents())} documents, but the system one {len(system.documents())}")
         return {prefix + name: value for metric in self.metrics for name, value in metric.evaluate(gold, system).items()}
 
     @staticmethod

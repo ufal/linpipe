@@ -40,10 +40,10 @@ def sum_over_documents(metric: Metric, gold: linpipe.Corpus, system: linpipe.Cor
                        counts: Callable[[linpipe.Document, linpipe.Document], collections.Counter[str]],
                        ) -> collections.Counter[str]:
     """Sum the counts of all pairs of gold and system documents, reporting the failing document in errors."""
-    if len(gold.documents) != len(system.documents):
-        raise ValueError(f"The gold corpus has {len(gold.documents)} documents, but the system one {len(system.documents)}")
+    if len(gold.documents()) != len(system.documents()):
+        raise ValueError(f"The gold corpus has {len(gold.documents())} documents, but the system one {len(system.documents())}")
     total = collections.Counter()
-    for index, (gold_document, system_document) in enumerate(zip(gold.documents, system.documents)):
+    for index, (gold_document, system_document) in enumerate(zip(gold.documents(), system.documents())):
         try:
             total.update(counts(gold_document, system_document))
         except ValueError as error:
