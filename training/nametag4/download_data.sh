@@ -105,6 +105,11 @@ Most are CC BY-SA (ShareAlike), some are CC BY-NC-SA (NonCommercial).
 Check the licenses of the corpora you use before using or distributing the
 data or models trained on it, especially for any commercial use.
 
+The UNER v2 paper (Blevins et al., LREC 2026, Data and Code Availability,
+https://aclanthology.org/2026.lrec-1.525/) releases all annotations under CC
+BY-SA 4.0, which permits commercial use. This script checks the licensing
+conditions individually for each repository nonetheless.
+
 Automatic check of each corpus' LICENSE.txt at download time (for corpora
 without one, the license of the source UD treebank as of December 2026):
 
