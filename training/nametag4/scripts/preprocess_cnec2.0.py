@@ -15,12 +15,13 @@ is distributed in the legacy Treex XML format, in the files
 `named_ent_{train,dtest,etest}.treex` (optionally gzipped), which are searched
 for anywhere in the given corpus directory.
 
-The corpus is converted into `<target_dir>/CNEC2.0-conll/` with
+The corpus is converted into `<target_dir>/czech-CNEC2.0-conll/` with
 `{train,dev,test}.conll` files, containing the form and the NER label in the
 BIO (IOB2) encoding separated by a tab, one token per line and an empty line
-after every sentence. The `-conll` suffix denotes the CoNLL-2003 tagset (PER,
-ORG, LOC, MISC). License and README files from the top of the corpus directory
-are copied alongside the data.
+after every sentence. The lowercased English language name comes first, so
+that the preprocessed corpora sort by language; the `-conll` suffix denotes
+the CoNLL-2003 tagset (PER, ORG, LOC, MISC). License and README files from the
+top of the corpus directory are copied alongside the data.
 
 This replaces the NameTag 3 pipeline
     cnec2.0_treex2conll2003_nested.pl | tr " " "\\t" | sed "s/^\\s*$//" | cut -f 1,5
@@ -57,7 +58,7 @@ import xml.etree.ElementTree as ET
 
 # Source file name and target split.
 SPLITS = {"named_ent_train": "train", "named_ent_dtest": "dev", "named_ent_etest": "test"}
-OUTPUT_NAME = "CNEC2.0-conll"
+OUTPUT_NAME = "czech-CNEC2.0-conll"
 DOCSTART = "-DOCSTART-\tO"
 
 # The mapping of CNEC 2.0 types to CoNLL-2003 types was decided by manually

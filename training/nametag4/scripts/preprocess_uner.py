@@ -15,12 +15,13 @@ Every UNER corpus (https://github.com/UniversalNER) is a directory with
 
     ID  FORM  NER-LABEL  SECOND-ANNOTATOR-LABEL  ANNOTATOR
 
-Each corpus is converted into `<target_dir>/UNER_<Language>-<Treebank>-uner/`
+Each corpus is converted into `<target_dir>/<language>-UNER_<Language>-<Treebank>-uner/`
 with `{train,dev,test}.conll` files, containing the form and the NER label in
 the BIO (IOB2) encoding separated by a tab, one token per line and an empty
-line after every sentence. The `UNER_` prefix denotes the source collection,
-the `-uner` suffix the UNER tagset (PER, LOC, ORG). The license file of the
-corpus is copied alongside the data.
+line after every sentence. The lowercased English language name comes first,
+so that the preprocessed corpora sort by language; the `UNER_` prefix denotes
+the source collection, the `-uner` suffix the UNER tagset (PER, LOC, ORG). The
+license file of the corpus is copied alongside the data.
 
 Changes made to the data:
 - every `# newdoc` comment is replaced by a `-DOCSTART-<TAB>O` line followed
@@ -34,7 +35,7 @@ Changes made to the data:
 - the label `-` (unannotated token) is replaced by O;
 - a span starting with I- is changed to start with B-, as the BIO encoding requires;
 - Windows line endings and repeated empty lines are normalized;
-- irregular corpus names are normalized (UNER_Greek_GDT -> UNER_Greek-GDT-uner).
+- irregular corpus names are normalized (UNER_Greek_GDT -> greek-UNER_Greek-GDT-uner).
 
 Corpora with several languages (UNER_Norwegian-NDT has both Bokmål and
 Nynorsk) are split into one output corpus per language.
@@ -158,9 +159,11 @@ def preprocess_corpus(directory: str, target_dir: str, docstarts: bool) -> None:
 
     for lang, splits in sorted(files.items()):
         if len(files) > 1:
-            output_name = f"UNER_{LANGUAGE_VARIANTS.get(lang, f'{language}_{lang}')}-{treebank}-uner"
+            corpus_language = LANGUAGE_VARIANTS.get(lang, f"{language}_{lang}")
+            corpus = f"UNER_{corpus_language}-{treebank}"
         else:
-            output_name = f"UNER_{name}-uner"
+            corpus_language, corpus = language, f"UNER_{name}"
+        output_name = f"{corpus_language.lower()}-{corpus}-uner"
         output_dir = os.path.join(target_dir, output_name)
         os.makedirs(output_dir)
 

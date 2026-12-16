@@ -50,7 +50,7 @@ rm -rf "$TMP"
 mkdir -p "$TMP"
 
 # Universal NER (UNER) corpora: data_downloads/UNER/UNER_<Language>-<Treebank>/
-# into data_preprocessed/UNER_<Language>-<Treebank>-uner/.
+# into data_preprocessed/<language>-UNER_<Language>-<Treebank>-uner/.
 if [ -d "$DOWNLOADS/UNER" ]; then
   python3 scripts/preprocess_uner.py --target_dir="$TMP" "$DOWNLOADS"/UNER/UNER_*/
 else
@@ -59,7 +59,7 @@ fi
 
 if [ "$HAVE_LICENSED" = 1 ]; then
   # Czech Named Entity Corpus 2.0: data_licensed/cnec/Czech_Named_Entity_Corpus_2.0/
-  # into data_preprocessed/CNEC2.0-conll/.
+  # into data_preprocessed/czech-CNEC2.0-conll/.
   if [ -d "$LICENSED/cnec/Czech_Named_Entity_Corpus_2.0" ]; then
     python3 scripts/preprocess_cnec2.0.py --target_dir="$TMP" "$LICENSED/cnec/Czech_Named_Entity_Corpus_2.0"
   else
