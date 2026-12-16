@@ -25,7 +25,7 @@ tagset = "uner"
 corpus = "croatian-UNER_Croatian-SET-uner"
 tagset = "uner"
 [[datasets]]
-corpus = "czech-cnec2.0-conll"
+corpus = "czech-CNEC2.0-conll"
 tagset = "conll"
 [[datasets]]
 corpus = "danish-UNER_Danish-DDT-uner"
