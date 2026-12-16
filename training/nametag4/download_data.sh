@@ -34,6 +34,7 @@ UNER_Chinese-GSDSIMP
 UNER_Chinese-PUD
 UNER_Croatian-SET
 UNER_Czech-PUD
+UNER_Danish-DDT
 UNER_English-EWT
 UNER_English-PUD
 UNER_German-PUD
@@ -50,6 +51,7 @@ UNER_Portuguese-Bosque
 UNER_Portuguese-PUD
 UNER_Romanian-LegalNERo
 UNER_Russian-PUD
+UNER_Serbian-SET
 UNER_Slovak-SNK
 UNER_Slovenian_SSJ
 UNER_Swedish-Lines
