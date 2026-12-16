@@ -36,8 +36,8 @@ class TestNameTag4Options(unittest.TestCase):
         self.assertIn(message, stderr.getvalue())
 
     def test_command_line_only(self) -> None:
-        args = parse_args(["--train_data=a/train.conll,b/train.conll", "--tagsets=conll,uner", "--epochs=3"])
-        self.assertEqual(args.train_data, "a/train.conll,b/train.conll")
+        args = parse_args(["--train=a/train.conll,b/train.conll", "--tagsets=conll,uner", "--epochs=3"])
+        self.assertEqual(args.train, "a/train.conll,b/train.conll")
         self.assertEqual(args.tagsets, "conll,uner")
         self.assertEqual(args.epochs, 3)
         self.assertEqual(args.learning_rate, 1e-4)
@@ -45,13 +45,13 @@ class TestNameTag4Options(unittest.TestCase):
         self.assertIsNone(parse_args(["--default_tagset=None"]).default_tagset)
 
     def test_misaligned_command_line(self) -> None:
-        self.assertParseError(["--train_data=a,b", "--tagsets=conll"], "--tagsets with 1, --train_data with 2")
+        self.assertParseError(["--train=a,b", "--tagsets=conll"], "--tagsets with 1, --train with 2")
 
     def test_datasets(self) -> None:
         config = self.config("""
             epochs = 30
             learning_rate = 2e-5
-            evaluate_test_data = true
+            evaluate_test = true
             default_tagset = "none"
             data_root = "data"
 
@@ -71,12 +71,12 @@ class TestNameTag4Options(unittest.TestCase):
         args = parse_args([f"--config={config}", "--learning_rate=3e-5"])
         self.assertEqual(args.corpus, "czech-cnec2.0-conll,greek,czech-cnec2.0-conll")
         self.assertEqual(args.tagsets, "conll,uner,conll")
-        self.assertEqual(args.train_data, ",".join(os.path.join("data", path) for path in [
+        self.assertEqual(args.train, ",".join(os.path.join("data", path) for path in [
             "czech-cnec2.0-conll/train.conll", "greek-other/train.conll", "czech-cnec2.0-conll/train.conll"]))
-        self.assertEqual(args.dev_data.split(",")[1], os.path.join("data", "greek", "dev.conll"))
+        self.assertEqual(args.dev.split(",")[1], os.path.join("data", "greek", "dev.conll"))
         self.assertEqual(args.epochs, 30)
         self.assertEqual(args.learning_rate, 3e-5)
-        self.assertTrue(args.evaluate_test_data)
+        self.assertTrue(args.evaluate_test)
         self.assertIsNone(args.default_tagset)
 
     def test_dataset_splits_and_no_tagsets(self) -> None:
@@ -89,18 +89,18 @@ class TestNameTag4Options(unittest.TestCase):
             corpus = "b"
         """)
         args = parse_args([f"--config={config}"])
-        self.assertEqual(args.test_data, f"{os.path.join('a', 'test.conll')},{os.path.join('b', 'test.conll')}")
-        self.assertIsNone(args.train_data)
-        self.assertIsNone(args.dev_data)
+        self.assertEqual(args.test, f"{os.path.join('a', 'test.conll')},{os.path.join('b', 'test.conll')}")
+        self.assertIsNone(args.train)
+        self.assertIsNone(args.dev)
         self.assertIsNone(args.tagsets)
 
     def test_options_as_arrays(self) -> None:
         config = self.config("""
-            train_data = ["a/train.conll", "b/train.conll"]
+            train = ["a/train.conll", "b/train.conll"]
             tagsets = ["conll", "uner"]
         """)
         args = parse_args([f"--config={config}"])
-        self.assertEqual(args.train_data, "a/train.conll,b/train.conll")
+        self.assertEqual(args.train, "a/train.conll,b/train.conll")
         self.assertEqual(args.tagsets, "conll,uner")
 
     def test_errors(self) -> None:
@@ -109,7 +109,7 @@ class TestNameTag4Options(unittest.TestCase):
             ("epochs = 1.5", "'epochs' must be an integer"),
             ("epochs = \"many\"", "'epochs' has an invalid value"),
             ("sampling = \"random\"", "'sampling' must be one of"),
-            ("lora = \"yes\"", "'lora' must be a boolean"),
+            ("save_best_checkpoint = \"yes\"", "'save_best_checkpoint' must be a boolean"),
             ("data_root = \"data\"", "can be used only with 'datasets'"),
             ("tagsets = \"conll\"\n[[datasets]]\ncorpus = \"a\"", "'datasets' cannot be combined with tagsets"),
             ("[[datasets]]\ntagset = \"conll\"", "dataset 1 has no 'corpus'"),
@@ -117,7 +117,7 @@ class TestNameTag4Options(unittest.TestCase):
             ("[[datasets]]\ncorpus = \"a,b\"", "dataset 1 has an invalid 'corpus'"),
             ("[[datasets]]\ncorpus = \"a\"\ntagset = \"conll\"\n[[datasets]]\ncorpus = \"b\"", "it is missing for b"),
             ("dataset_splits = [\"test\"]\n[[datasets]]\ncorpus = \"a\"\ntrain = \"x\"", "not in 'dataset_splits'"),
-            ("train_data = [\"a\", \"b\"]\ntagsets = [\"conll\"]", "--tagsets with 1, --train_data with 2"),
+            ("train = [\"a\", \"b\"]\ntagsets = [\"conll\"]", "--tagsets with 1, --train with 2"),
             ("epochs = ", "cannot load config"),
         ]:
             with self.subTest(content=content):
@@ -125,7 +125,7 @@ class TestNameTag4Options(unittest.TestCase):
 
     def test_datasets_and_command_line_conflict(self) -> None:
         config = self.config("[[datasets]]\ncorpus = \"a\"")
-        self.assertParseError([f"--config={config}", "--test_data=x"], "so --test_data cannot be given")
+        self.assertParseError([f"--config={config}", "--test=x"], "so --test cannot be given")
 
     def test_missing_config(self) -> None:
         self.assertParseError([f"--config={os.path.join(self._tmpdir.name, 'missing.toml')}"], "cannot load config")

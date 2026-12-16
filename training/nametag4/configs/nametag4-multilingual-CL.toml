@@ -1,15 +1,12 @@
 # NameTag 4 multilingual CL model.
 batch_size = 8
-context_type = "split_document"
-decoding = "classification"
 default_tagset = "none"
 dropout = 0.5
 epochs = 30
-evaluate_test_data = true
+evaluate_test = true
 hf_plm = "xlm-roberta-large"
 learning_rate = 2e-5
 logdir = "logs/"
-name = "multilingual_w_tagset"
 sampling = "temperature_probs"
 save_best_checkpoint = true
 tagsets_description = "Czech was trained with the conll tagset, all other languages with the uner tagset."

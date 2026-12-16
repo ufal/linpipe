@@ -15,10 +15,10 @@ experiment, while hyperparameters can still be varied on the command line.
 
 The TOML config may contain:
 - any NameTag option as a top-level key, e.g., `epochs = 30`; the comma-separated
-  options (`corpus`, `train_data`, `dev_data`, `test_data`, `tagsets`) may also be
+  options (`corpus`, `train`, `dev`, `test`, `tagsets`) may also be
   given as arrays of strings;
 - an array of `[[datasets]]` tables, one per dataset, which is expanded into the
-  positionally aligned `corpus`, `tagsets`, `train_data`, `dev_data`, and `test_data`
+  positionally aligned `corpus`, `tagsets`, `train`, `dev`, and `test`
   options. Each table has the keys:
   - `corpus` (required): the corpus name;
   - `tagset` (optional, but then for all datasets or for none);
@@ -55,7 +55,7 @@ import tomllib
 from collections.abc import Sequence
 from typing import Any
 
-DATASET_OPTIONS = ["corpus", "tagsets", "train_data", "dev_data", "test_data"]
+DATASET_OPTIONS = ["corpus", "tagsets", "train", "dev", "test"]
 """The comma-separated options describing the positionally aligned datasets."""
 
 DATASET_KEYS = {"corpus", "tagset", "train", "dev", "test"}
@@ -65,7 +65,7 @@ CONFIG_ONLY_KEYS = {"datasets", "data_root", "dataset_splits"}
 """The top-level config keys that are not command-line options."""
 
 SPLITS = ["train", "dev", "test"]
-"""The data splits, corresponding to the `{split}_data` options."""
+"""The data splits, corresponding to the `--{split}` options."""
 
 
 def tagset_or_none(value: str) -> str | None:
@@ -77,29 +77,19 @@ def create_parser() -> argparse.ArgumentParser:
     """Create the argument parser with the NameTag 3 options and `--config`."""
     parser = argparse.ArgumentParser(prog="python -m linpipe.training.nametag4")
     parser.add_argument("--batch_size", default=64, type=int, help="Batch size.")
-    parser.add_argument("--best_weights_device", default="auto", choices=["auto", "gpu", "cpu", "disk"],
-                        help="Where to temporarily store the best checkpoint's weights during training. 'auto' (default) keeps them on "
-                             "the current model device.")
-    parser.add_argument("--checkpoint_filename", default="checkpoint.weights.h5", type=str, help="Checkpoint filename.")
     parser.add_argument("--config", default=None, type=str,
                         help="TOML config with option values and datasets; explicitly given command-line arguments override it.")
-    parser.add_argument("--context_type", default="split_document", choices=["max_context", "sentence", "document", "split_document"],
-                        help="Context type to add to sentence.")
     parser.add_argument("--corpus", default=None, type=str,
                         help="Corpus name. If given for training, the corpus name will be saved with the model.")
-    parser.add_argument("--debug_memory", default=False, action="store_true",
-                        help="If enabled, GPU memory is traced during training for debugging.")
-    parser.add_argument("--decoding", default="classification", choices=["classification", "seq2seq"], help="Decoding head.")
     parser.add_argument("--default_tagset", default="conll", type=tagset_or_none, choices=["conll", "uner", "onto", None],
                         help="Default tagset to use if --tagsets is used during training. Saved with the model as a fallback tagset for "
                              "dev/test data predicted later without --tagsets specified. May be set to None (pass --default_tagset=none) "
                              "during training if a --tagsets_description is provided instead, in which case no fallback tagset is stored "
                              "with the model.")
-    parser.add_argument("--dev_data", default=None, type=str, help="Dev data.")
+    parser.add_argument("--dev", default=None, type=str, help="Dev data.")
     parser.add_argument("--dropout", default=0.5, type=float, help="Dropout rate.")
     parser.add_argument("--epochs", default=10, type=int, help="Number of epochs.")
-    parser.add_argument("--epochs_frozen", default=0, type=int, help="Number of pretraining epochs with frozen transformer.")
-    parser.add_argument("--evaluate_test_data", default=False, action="store_true",
+    parser.add_argument("--evaluate_test", default=False, action="store_true",
                         help="If enabled, a second, tab-separated column with gold data is expected. By default, only one input column is"
                              " expected.")
     parser.add_argument("--gradient_accumulation_steps", default=None, type=int,
@@ -107,56 +97,31 @@ def create_parser() -> argparse.ArgumentParser:
                              "every gradient_accumulation_steps steps, using the average value of the gradients since the last update.")
     parser.add_argument("--keep_original_casing", default=False, action="store_true",
                         help="If enabled, turns truecasing off, i.e., keeps original casing in data.")
-    parser.add_argument("--latent_dim", default=256, type=int, help="RNN decoder hidden dim.")
     parser.add_argument("--learning_rate", default=1e-4, type=float, help="Learning rate.")
     parser.add_argument("--learning_rate_decay", default="cosine", choices=["none", "cosine"], help="Learning rate decay strategy.")
-    parser.add_argument("--learning_rate_frozen", default=1e-3, type=float, help="Learning rate for frozen pretraining.")
-    parser.add_argument("--learning_rate_frozen_decay", default="cosine", choices=["none", "cosine"],
-                        help="Learning rate decay strategy for frozen pretraining.")
     parser.add_argument("--logdir", default="logs", type=str, help="Logdir name.")
-    parser.add_argument("--max_sentences_train", default=None, type=int, help="Limit number of training sentences (for debugging).")
-    parser.add_argument("--max_labels_per_token", default=5, type=int, help="Maximum labels per token.")
-    parser.add_argument("--max_tokenizer_length", default=None, type=int, help="Overrides the HuggingFace tokenizer model_max_length.")
-    parser.add_argument("--name", default=None, type=str, help="Experiment name.")
     parser.add_argument("--hf_plm", default=None, type=str, help="HF pre-trained model name.")
     parser.add_argument("--load_checkpoint", default=None, type=str, help="Load previously saved checkpoint.")
-    parser.add_argument("--lora", default=False, action="store_true", help="Parameter efficient fine-tuning with LoRA.")
-    parser.add_argument("--lora_rank", default=16, type=int, help="LoRA rank.")
-    parser.add_argument("--postprocess", default=False, action="store_true",
-                        help="If enabled, performs a sanity check on the predicted test output to ensure entities are correctly nested "
-                             "and unique.")
-    parser.add_argument("--remove_optimizer_from_checkpoint", default=False, action="store_true",
-                        help="If enabled, removes the optimizer from the loaded checkpoint, saves the checkpoint, and exits.")
     parser.add_argument("--sampling", default="concatenate",
                         choices=["proportional", "uniform", "concatenate", "temperature", "temperature_logits", "temperature_probs"],
                         help="Sampling strategy for multilingual datasets.")
     parser.add_argument("--save_best_checkpoint", default=False, action="store_true", help="Save best checkpoint on dev if set.")
     parser.add_argument("--seed", default=42, type=int, help="Random seed.")
-    parser.add_argument("--subword_masking", default=0.0, type=float, help="Mask subwords with the given probability.")
     parser.add_argument("--steps_per_epoch", default=None, type=int, help="Steps per epoch. Default None (epoch iterates over all data).")
     parser.add_argument("--tagsets", default=None, type=str,
                         help="Specifies the tagsets corresponding to the given corpora for multitagset training, separated by commas. "
                              "During training, each tagset is applied to its respective corpus. When used in prediction mode, the output "
                              "will only include valid tags from the specified tagset(s).")
-    parser.add_argument("--tagsets_config", default=None, type=str,
-                        help="JSON file defining the valid tags for each tagset used with '--tagsets' during multitagset training. See "
-                             "NameTag3Dataset.TAGSETS for the expected format and its default content. Only valid for training a new "
-                             "model (i.e., without --load_checkpoint); if omitted, NameTag3Dataset.TAGSETS is used.")
     parser.add_argument("--tagsets_description", default=None, type=str,
                         help="Free-text description of the tagsets used for training, e.g., which tagset was applied to which language or"
                              " corpus. Providing this argument during training allows --default_tagset to be set to None instead of a "
                              "specific tagset. The description is saved with the model and printed during inference to inform the user "
                              "about the tagset selection used.")
     parser.add_argument("--temperature", default=2.0, type=float, help="Value of temperature for temperature sampling.")
-    parser.add_argument("--test_data", default=None, type=str, help="Test data.")
-    parser.add_argument("--time", default=False, action="store_true", help="Measure prediction time.")
-    parser.add_argument("--train_data", default=None, type=str, help="Training data.")
-    parser.add_argument("--transformer_weights_dtype", type=str, default=None, choices=["float32", "float16", "bfloat16"],
-                        help="Override dtype for the transformer's pretrained weights. If unset, uses HuggingFace defaults (typically "
-                             "float32). Use 'bfloat16' for XL/XXL on memory-constrained GPUs.")
+    parser.add_argument("--test", default=None, type=str, help="Test data.")
+    parser.add_argument("--train", default=None, type=str, help="Training data.")
     parser.add_argument("--threads", default=4, type=int, help="Maximum number of threads to use.")
     parser.add_argument("--warmup_epochs", default=1, type=int, help="Number of warmup epochs.")
-    parser.add_argument("--warmup_epochs_frozen", default=1, type=int, help="Number of warmup epochs for frozen pretraining.")
     return parser
 
 
@@ -279,7 +244,7 @@ def expand_datasets(datasets: Any, data_root: Any, splits: Any) -> dict[str, str
     return {
         "corpus": ",".join(corpora),
         "tagsets": ",".join(tagsets) if all(tagsets) else None,
-        **{f"{split}_data": ",".join(files[split]) if split in splits else None for split in SPLITS},
+        **{split: ",".join(files[split]) if split in splits else None for split in SPLITS},
     }
 
 
