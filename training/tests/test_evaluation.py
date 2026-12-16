@@ -58,7 +58,7 @@ def make_corpus(*documents: linpipe.Document) -> linpipe.Corpus:
     """Create a corpus by moving the given documents into it."""
     corpus = linpipe.Corpus()
     for document in documents:
-        corpus.documents.push_back(document)
+        corpus.documents().push_back(document)
     return corpus
 
 
@@ -201,7 +201,7 @@ class TestEvaluation(unittest.TestCase):
             DEFAULT_SELECTORS = ""
 
             def compute_values(self, gold: linpipe.Corpus, system: linpipe.Corpus) -> dict[str, float]:
-                return {"documents": float(len(gold.documents)), "gold_tokens": 0.0}
+                return {"documents": float(len(gold.documents())), "gold_tokens": 0.0}
 
         class Broken(DocumentCount):
             def compute_values(self, gold: linpipe.Corpus, system: linpipe.Corpus) -> dict[str, float]:

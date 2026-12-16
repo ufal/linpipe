@@ -98,8 +98,8 @@ class Metric(abc.ABC):
           ValueError: if the corpora have a different number of documents or cannot be compared.
           LinPipeError: if a document does not provide the selected view.
         """
-        if len(gold.documents) != len(system.documents):
-            raise ValueError(f"The gold corpus has {len(gold.documents)} documents, but the system one {len(system.documents)}")
+        if len(gold.documents()) != len(system.documents()):
+            raise ValueError(f"The gold corpus has {len(gold.documents())} documents, but the system one {len(system.documents())}")
         results = self.compute_values(gold, system)
         if missing := [value for value in self.values if value not in results]:
             raise ValueError(f"{type(self).__name__} did not compute the values {', '.join(missing)}")

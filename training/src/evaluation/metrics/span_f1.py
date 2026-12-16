@@ -73,7 +73,7 @@ class SpanF1(Metric):
         spans = collections.Counter()
         for i in range(spans_view.num_spans()):
             span = spans_view.span(i)
-            spans[(span.start, span.end, labels.label(i) if labels is not None else "")] += 1
+            spans[(span.start(), span.end(), labels.label(i) if labels is not None else "")] += 1
         return spans_view.tokens_view(), spans
 
     def __repr__(self) -> str:

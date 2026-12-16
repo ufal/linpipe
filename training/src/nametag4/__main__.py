@@ -17,12 +17,17 @@ import tokenizers
 import torch
 import transformers
 
+from .options import parse_args
+
 
 def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+
     print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()},"
           f" torch version {torch.__version__} and minnt version {minnt.__version__}")
     print(f"Using transformers {transformers.__version__}, tokenizers {tokenizers.__version__}"
           f" and seqeval {importlib.metadata.version(seqeval.__name__)}")
+    print(f"Args loaded: {args}")
 
 
 if __name__ == "__main__":
