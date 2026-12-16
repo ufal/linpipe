@@ -18,6 +18,7 @@ import torch
 import transformers
 
 from .options import parse_args
+from .make_corpora import corpora
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -28,6 +29,17 @@ def main(argv: list[str] | None = None) -> None:
     print(f"Using transformers {transformers.__version__}, tokenizers {tokenizers.__version__}"
           f" and seqeval {importlib.metadata.version(seqeval.__name__)}")
     print(f"Args loaded: {args}")
+
+    # TODO: Read args.train, args.dev and args.test into list[linpipe.Corpus].
+    # Until the linpipe pipeline can be called to read input files into
+    # list[linpipe.Corpus], this is a dummy:
+    train_corpora = corpora
+
+    for c, corpus in enumerate(corpora):
+        for d, document in enumerate(corpus.documents()):
+            print(f"=== corpus {c}, document {d} ===")
+            for layer in document.layers():
+                print(layer.to_json(2))
 
 
 if __name__ == "__main__":
