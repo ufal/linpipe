@@ -49,7 +49,13 @@ fi
 rm -rf "$TMP"
 mkdir -p "$TMP"
 
-# TODO: preprocess the downloaded corpora from $DOWNLOADS/ into $TMP/.
+# Universal NER (UNER) corpora: data_downloads/UNER/UNER_<Language>-<Treebank>/
+# into data_preprocessed/UNER_<Language>-<Treebank>-uner/.
+if [ -d "$DOWNLOADS/UNER" ]; then
+  python3 scripts/preprocess_uner.py --target_dir="$TMP" "$DOWNLOADS"/UNER/UNER_*/
+else
+  echo "WARNING: $DOWNLOADS/UNER/ does not exist, skipping the UNER corpora." >&2
+fi
 
 if [ "$HAVE_LICENSED" = 1 ]; then
   : # TODO: preprocess the privately licensed corpora from $LICENSED/ into $TMP/.
