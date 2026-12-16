@@ -58,7 +58,13 @@ else
 fi
 
 if [ "$HAVE_LICENSED" = 1 ]; then
-  : # TODO: preprocess the privately licensed corpora from $LICENSED/ into $TMP/.
+  # Czech Named Entity Corpus 2.0: data_licensed/cnec/Czech_Named_Entity_Corpus_2.0/
+  # into data_preprocessed/CNEC2.0-conll/.
+  if [ -d "$LICENSED/cnec/Czech_Named_Entity_Corpus_2.0" ]; then
+    python3 scripts/preprocess_cnec2.0.py --target_dir="$TMP" "$LICENSED/cnec/Czech_Named_Entity_Corpus_2.0"
+  else
+    echo "WARNING: $LICENSED/cnec/Czech_Named_Entity_Corpus_2.0/ does not exist, skipping CNEC 2.0." >&2
+  fi
 fi
 
 mv "$TMP" "$TARGET"
