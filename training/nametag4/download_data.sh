@@ -105,24 +105,37 @@ Most are CC BY-SA (ShareAlike), some are CC BY-NC-SA (NonCommercial).
 Check the licenses of the corpora you use before using or distributing the
 data or models trained on it, especially for any commercial use.
 
-Known exception: UNER_Greek_GDT has no LICENSE.txt; its source treebank
-UD_Greek-GDT is CC BY-NC-SA 3.0 (NonCommercial).
-
-Automatic check of each corpus' LICENSE.txt at download time:
+Automatic check of each corpus' LICENSE.txt at download time (for corpora
+without one, the license of the source UD treebank as of December 2026):
 
 EOF
+# Licenses of the source UD treebanks of the corpora without a LICENSE.txt.
+declare -A UD_LICENSES=(
+  [UNER_Greek_GDT]="CC BY-NC-SA 3.0"
+  [UNER_Indonesian-CSUI]="CC BY-SA 4.0"
+  [UNER_Indonesian-GSD]="CC BY-SA 4.0"
+  [UNER_Korean-PUD]="CC BY-SA 3.0"
+)
 for repo in $repos; do
   dir="$TMP/UNER/$repo"
   license=$(find "$dir" -maxdepth 1 -type f -iname 'licen[cs]e*' -print -quit)
-  if [ -z "$license" ]; then
-    flag="NO LICENSE FILE - see the source UD treebank"
+  if [ -n "$license" ]; then
+    # Prefer the creativecommons.org URL, e.g., .../licenses/by-sa/4.0/.
+    name=$(grep -oiE 'creativecommons\.org/licenses/[a-z-]+/[0-9.]+' "$license" | head -1 |
+           sed -E 's|.*/licenses/([a-z-]+)/([0-9.]+)|CC \1 \2|' | tr 'a-z' 'A-Z' || true)
+    [ -z "$name" ] && name=$(grep -oiE 'attribution[-a-z ]*[0-9.]+' "$license" | head -1 |
+                             sed -E 's/^attribution/CC BY/I; s/-noncommercial/-NC/I; s/-sharealike/-SA/I; s/-noderivatives/-ND/I' || true)
+    name="${name:-license not recognized, check $repo/$(basename "$license")}"
+  elif [ -n "${UD_LICENSES[$repo]:-}" ]; then
+    name="${UD_LICENSES[$repo]} (no LICENSE.txt, license of the source UD treebank)"
   else
-    flag=$(grep -m1 -oiE 'attribution[-a-z ]*[0-9.]+|CC BY[-A-Z]* [0-9.]+' "$license" || true)
-    flag="${flag:-license not recognized}"
-    if grep -qiE 'noncommercial|non-commercial|by-nc' "$license"; then flag="NONCOMMERCIAL: $flag"; fi
-    if grep -qiE 'noderivatives|no derivatives|-nd' "$license"; then flag="NODERIVATIVES: $flag"; fi
+    name="NO LICENSE FILE, check the source UD treebank"
   fi
-  printf "%-40s %s\n" "$repo" "$flag" >> "$licensing"
+  flag=""
+  if echo "$name" | grep -qiE 'BY-NC|noncommercial'; then flag="NONCOMMERCIAL: "; fi
+  if [ -n "$license" ] && grep -qiE 'noncommercial|non-commercial|by-nc' "$license"; then flag="NONCOMMERCIAL: "; fi
+  if echo "$name" | grep -qiE -- '-ND|noderivatives'; then flag="NODERIVATIVES: $flag"; fi
+  printf "%-40s %s%s\n" "$repo" "$flag" "$name" >> "$licensing"
 done
 
 mv "$TMP" "$TARGET"
@@ -131,4 +144,4 @@ echo "Downloaded $(echo "$repos" | wc -l) UNER corpora into $TARGET/UNER." >&2
 echo >&2
 echo "WARNING: the UNER corpora are publicly available, but not all freely licensed." >&2
 echo "Corpora that need attention (details in $TARGET/UNER/LICENSING.txt):" >&2
-grep -E 'NONCOMMERCIAL|NODERIVATIVES|NO LICENSE|not recognized' "$TARGET/UNER/LICENSING.txt" | sed 's/^/  /' >&2 || true
+grep -E '^UNER_.*(NONCOMMERCIAL|NODERIVATIVES|NO LICENSE|not recognized)' "$TARGET/UNER/LICENSING.txt" | sed 's/^/  /' >&2 || true
