@@ -57,7 +57,7 @@ Label encoding:
       word 1), so the model learns and predicts them as nested; their number is printed.
     - Every combination of nested labels is a separate output class, so rare
       combinations are learned poorly, and combinations missing in the training data
-      cannot be predicted at all (in dev and test, they become `IGNORE`).
+      cannot be predicted at all (in dev and test, they become `UNKNOWN`).
     - Entity types must not contain `|`, and in the multitagset setting, tagset names
       must not contain `:`.
 
@@ -68,8 +68,13 @@ A batch is a pair `(input_ids, start_token_ids, tagset_masks), labels`:
   `input_ids`, padded by `PAD`;
 - `tagset_masks`: `[batch, labels]` with 0 for the labels allowed for the corpus of the
   item and `MASKED` otherwise, to be added to the logits;
-- `labels`: `[batch, words]` gold label ids, padded (and, for unknown or missing labels,
-  filled) by `IGNORE`, which `torch.nn.CrossEntropyLoss` ignores by default.
+- `labels`: `[batch, words]` gold label ids; `UNKNOWN` for real words without a usable
+  gold label (labels unknown to the training mappings, or data without labels), and
+  `IGNORE` for padding only, so `labels != IGNORE` marks exactly the words.
+
+The labels must not be passed to a loss directly: torch losses reject `UNKNOWN`, so
+replace it by `IGNORE` first, e.g., `labels.masked_fill(labels == UNKNOWN, IGNORE)`.
+Keeping the two values apart lets metrics distinguish unknown gold labels from padding.
 
 Example:
     ```python
@@ -101,7 +106,11 @@ PAD = -1
 """The padding value of `input_ids` and `start_token_ids`."""
 
 IGNORE = -100
-"""The label id of padding, of missing labels, and of labels unknown to the mappings."""
+"""The label id of padding, which `torch.nn.CrossEntropyLoss` ignores by default."""
+
+UNKNOWN = -2
+"""The label id of real words without a usable gold label: their label is unknown to the
+training mappings, or the data have no labels. Replace it by `IGNORE` before computing a loss."""
 
 MASKED = -1e9
 """The value of the tagset mask for labels not allowed by the tagset."""
@@ -306,7 +315,7 @@ class NameTag4Dataset(torch.utils.data.Dataset):
       represented by `NESTED_BIO` multilabels, see the module docstring.
 
     An item is a tuple `(words, labels, tagset_id)`: the (normalized) words of the
-    window, the `int64` array of their label ids (all `IGNORE` without labels), and
+    window, the `int64` array of their label ids (all `UNKNOWN` without labels), and
     the tagset id of the corpus.
     """
     def __init__(
@@ -406,8 +415,8 @@ class NameTag4Dataset(torch.utils.data.Dataset):
             print(f"Changed {self._repaired_labels} I- labels not continuing a span of the same type to B-"
                   " (converting IOB, or repairing invalid BIO or NESTED_BIO)", file=sys.stderr, flush=True)
         if self._unknown_labels:
-            print(f"Found {self._unknown_labels} words with labels unknown to the training mappings, ignored as {IGNORE}",
-                  file=sys.stderr, flush=True)
+            print(f"Found {self._unknown_labels} words with labels unknown to the training mappings,"
+                  f" marked as UNKNOWN ({UNKNOWN})", file=sys.stderr, flush=True)
 
     # Properties
 
@@ -619,13 +628,13 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         return [unicodedata.normalize("NFC", tokens_view.token(i)[:MAX_CHARS_PER_WORD]) for i in range(start, end)]
 
     def _label_ids(self, labels_view: linpipe.View | None, num_words: int, tagset: str) -> np.ndarray:
-        """Return the label ids of the words, `IGNORE` for unknown labels or without labels.
+        """Return the label ids of the words, `UNKNOWN` for unknown labels or without labels.
 
         Span-encoded labels and spans are converted to spans and then encoded as canonical
         `NESTED_BIO` labels, see "Label encoding" in the module docstring.
         """
         if labels_view is None:
-            return np.full(num_words, IGNORE, np.int32)
+            return np.full(num_words, UNKNOWN, np.int32)
 
         if isinstance(labels_view, linpipe.LabeledTokensView) and labels_view.span_encoding() == "NONE":
             labels = [labels_view.label(i) for i in range(num_words)]
@@ -648,7 +657,7 @@ class NameTag4Dataset(torch.utils.data.Dataset):
             label_id = self._mappings.labels.index(self._mappings.encode_label(label, tagset), add_missing=self._training)
             if label_id is None:
                 self._unknown_labels += 1
-            label_ids[i] = IGNORE if label_id is None else label_id
+            label_ids[i] = UNKNOWN if label_id is None else label_id
         return label_ids
 
     def _subword_counts(self, documents: list[list[str]]) -> list[np.ndarray]:
@@ -677,6 +686,8 @@ class NameTag4TransformedDataset(minnt.TransformedDataset):
 
     Use `self.dataloader(batch_size, sampler=..., ...)` to create the DataLoader, so that
     `collate` is used. With `minnt.TrainableModule.predict`, pass `data_with_labels=True`.
+    The labels are padded by `IGNORE` and contain `UNKNOWN`, which must be replaced by
+    `IGNORE` before a loss, see the module docstring.
     """
     dataset: NameTag4Dataset
 
