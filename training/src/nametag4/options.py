@@ -100,7 +100,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--learning_rate", default=1e-4, type=float, help="Learning rate.")
     parser.add_argument("--learning_rate_decay", default="cosine", choices=["none", "cosine"], help="Learning rate decay strategy.")
     parser.add_argument("--logdir", default="logs", type=str, help="Logdir name.")
-    parser.add_argument("--hf_plm", default=None, type=str, help="HF pre-trained model name.")
+    parser.add_argument("--hf_plm", default="xlm-roberta-base", type=str, help="HF pre-trained model name.")
     parser.add_argument("--load_checkpoint", default=None, type=str, help="Load previously saved checkpoint.")
     parser.add_argument("--sampling", default="concatenate",
                         choices=["proportional", "uniform", "concatenate", "temperature", "temperature_logits", "temperature_probs"],

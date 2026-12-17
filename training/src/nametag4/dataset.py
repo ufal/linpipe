@@ -1,0 +1,718 @@
+# This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+#
+# Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+# of Mathematics and Physics, Charles University in Prague, Czech Republic.
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+"""The NameTag 4 dataset: LinPipe corpora as inputs and outputs of a token classification model.
+
+The data flow is split between three classes:
+
+- [NameTag4Dataset][] keeps the given `linpipe.Corpus` objects and, on top of them,
+  only a compact index of *windows*: ranges of words of a document whose subwords
+  fit into the transformer input. Every document is one item, unless it is longer
+  than the transformer input; then it is split at word boundaries into several items
+  of greedily maximal length. The split happens here, because the number
+  of items must be known before training starts (for `__len__` and for sampling),
+  and because `minnt.TransformedDataset.transform` maps one item to exactly one item.
+  The dataset also keeps the per-word gold label ids (one small integer per word).
+- [NameTag4TransformedDataset][] is a `minnt.TransformedDataset`, whose `transform`
+  tokenizes a window into subword ids and the indices of the first subword of every
+  word (`start_token_ids`), and whose `collate` pads a batch and adds the tagset masks.
+- [CorporaSampler][] samples the items of the individual corpora (temperature sampling
+  and others), and is passed to `NameTag4TransformedDataset.dataloader(sampler=...)`.
+
+Flat entities only:
+    The model is a token classifier with exactly one BIO label per word, so it can
+    represent only *flat* entities: entities that neither nest in nor overlap with
+    each other. Consequently:
+
+    - BIO and IOB labeled tokens are flat by construction and are fully supported,
+      but the model always works in BIO, see "BIO only" below.
+    - From labeled token spans, only the outermost spans are kept: a span starting
+      inside an already kept span (a nested, an overlapping, or a duplicate one) is
+      dropped, and the number of dropped spans is printed. E.g., of `[Bank of [China]]`,
+      only `Bank of China` is kept; of two overlapping spans, the one starting first.
+    - Dev and test data with nested entities can still be evaluated against their
+      original spans, but the inner entities will always count as missed.
+
+    TODO: Nested and overlapping entities are planned, still as one label per word:
+    the BIO labels of all entities covering a word are concatenated by `|` into one
+    multilabel, ordered as linpipe orders spans (earlier starting first, outermost
+    first), e.g., `I-ORG|B-LOC`; see Straková et al., 2019, "Neural Architectures for
+    Nested NER through Linearization" (https://aclanthology.org/P19-1527/). This will
+    replace the dropping of nested and overlapping spans in `_label_ids`.
+
+BIO only:
+    The model is trained on, and therefore predicts, BIO labels only (every entity
+    starts with `B-`), whatever the encoding of the input:
+
+    - IOB (IOB1) labeled tokens, where an entity starts with `I-` unless it directly
+      follows an entity of the same type, are converted to BIO; only the number of
+      changed labels is printed, the conversion itself is otherwise silent.
+    - Invalid BIO, i.e., an `I-` not continuing an entity of the same type, is
+      repaired the same way, by starting a new entity.
+    - The label mappings saved with the model contain BIO labels only.
+
+    Consequently, predictions are BIO even for IOB input data; convert them back when
+    an IOB output is required. Note that both encodings describe the same entities,
+    so evaluation on entities (e.g., `SpanF1`) is not affected.
+
+A batch is a pair `(input_ids, start_token_ids, tagset_masks), labels`:
+
+- `input_ids`: `[batch, subwords]` subword ids, padded by `PAD`;
+- `start_token_ids`: `[batch, words]` index of the first subword of every word in
+  `input_ids`, padded by `PAD`;
+- `tagset_masks`: `[batch, labels]` with 0 for the labels allowed for the corpus of the
+  item and `MASKED` otherwise, to be added to the logits;
+- `labels`: `[batch, words]` gold label ids, padded (and, for unknown or missing labels,
+  filled) by `IGNORE`, which `torch.nn.CrossEntropyLoss` ignores by default.
+
+Example:
+    ```python
+    train = NameTag4Dataset(train_corpora, tokenizer)
+    dev = NameTag4Dataset(dev_corpora, tokenizer, mappings=train.mappings)
+
+    sampler = CorporaSampler(train.corpus_sizes, "temperature_probs", temperature=2.0, seed=42)
+    train_loader = NameTag4TransformedDataset(train).dataloader(batch_size=8, sampler=sampler)
+    dev_loader = NameTag4TransformedDataset(dev).dataloader(batch_size=8)
+    ```
+"""
+
+import dataclasses
+import json
+import math
+import os
+import sys
+import unicodedata
+from collections.abc import Iterator, Sequence
+
+import linpipe
+import minnt
+import numpy as np
+import tokenizers
+import torch
+
+PAD = -1
+"""The padding value of `input_ids` and `start_token_ids`."""
+
+IGNORE = -100
+"""The label id of padding, of missing labels, and of labels unknown to the mappings."""
+
+MASKED = -1e9
+"""The value of the tagset mask for labels not allowed by the tagset."""
+
+OUTSIDE = "O"
+"""The label of words outside any span; shared by all tagsets."""
+
+MAX_CHARS_PER_WORD = 200
+"""Longer words are truncated before tokenization, as in NameTag 3."""
+
+TOKENIZATION_BATCH = 256
+"""The number of documents tokenized at once when computing the windows."""
+
+TOKENIZER_FILENAME = "tokenizer.json"
+"""The file name of the tokenizer saved with a model, see `NameTag4Dataset.save_tokenizer`."""
+
+
+@dataclasses.dataclass
+class NameTag4Mappings:
+    """The label and tagset mappings, created on the training data and reused for dev, test, and inference.
+
+    In the multitagset setting (more than one tagset in the training data), every
+    label except `OUTSIDE` is stored as `tagset:label`, so that the same label of
+    different tagsets (e.g., `B-PER` of `conll` and of `uner`) gets its own output.
+
+    The mappings can be pickled and saved together with the model.
+    """
+    labels: minnt.Vocabulary = dataclasses.field(default_factory=lambda: minnt.Vocabulary([OUTSIDE]))
+    """The vocabulary of the labels; the label id `0` is always `OUTSIDE`."""
+    tagsets: list[str] = dataclasses.field(default_factory=list)
+    """The sorted distinct non-empty tagsets of the training data."""
+
+    @property
+    def multitagset(self) -> bool:
+        """Whether the labels are prefixed by their tagset and masked during training and prediction."""
+        return len(self.tagsets) > 1
+
+    def tagset_id(self, tagset: str) -> int:
+        """Return the id of the given tagset; `0` (all labels allowed) when not multitagset.
+
+        Raises:
+          ValueError: if the tagset is unknown in the multitagset setting.
+        """
+        if not self.multitagset:
+            return 0
+        if tagset not in self.tagsets:
+            raise ValueError(f"Unknown tagset '{tagset}'; the known tagsets are {', '.join(self.tagsets)}")
+        return 1 + self.tagsets.index(tagset)
+
+    def encode_label(self, label: str, tagset: str) -> str:
+        """Return the internal form of the given label of the given tagset."""
+        return f"{tagset}:{label}" if self.multitagset and label != OUTSIDE else label
+
+    def decode_label(self, label_id: int) -> str:
+        """Return the label with the given id, without its tagset prefix."""
+        label = self.labels.string(label_id)
+        return label.partition(":")[2] if self.multitagset and label != OUTSIDE else label
+
+    def tagset_labels(self) -> dict[str, list[str]]:
+        """Return the labels (without prefixes and without `OUTSIDE`) of every tagset, in label id order.
+
+        Without tagsets, the labels are listed under the empty tagset `""`.
+        """
+        result = {tagset: [] for tagset in self.tagsets}
+        for label in list(self.labels)[1:]:
+            if self.multitagset:
+                tagset, _, label = label.partition(":")
+            else:
+                tagset = self.tagsets[0] if self.tagsets else ""
+            result.setdefault(tagset, []).append(label)
+        return result
+
+    def to_json(self) -> dict:
+        """Return a JSON-serializable description of the mappings, to be saved with the model.
+
+        The `labels` list is the authoritative order of the model outputs; the `tagsets`
+        object lists the labels of every tagset for human inspection and is verified on loading.
+        """
+        return {"labels": list(self.labels), "tagsets": self.tagset_labels()}
+
+    @staticmethod
+    def from_json(data: dict) -> "NameTag4Mappings":
+        """Create the mappings from the result of `to_json`, verifying their consistency.
+
+        Raises:
+          ValueError: if the data are malformed or the tagsets do not match the labels.
+        """
+        labels, tagsets = data.get("labels"), data.get("tagsets")
+        if not isinstance(labels, list) or not labels or labels[0] != OUTSIDE or len(set(labels)) != len(labels):
+            raise ValueError(f"The 'labels' must be a list of distinct labels starting with '{OUTSIDE}'")
+        if not isinstance(tagsets, dict):
+            raise ValueError("The 'tagsets' must be an object mapping tagsets to their labels")
+        mappings = NameTag4Mappings(minnt.Vocabulary(labels), sorted(tagset for tagset in tagsets if tagset))
+        if mappings.tagset_labels() != tagsets:
+            raise ValueError("The 'tagsets' do not match the 'labels'")
+        return mappings
+
+    def save(self, path: str) -> None:
+        """Save the mappings to the given JSON file."""
+        with open(path, "w", encoding="utf-8") as json_file:
+            json.dump(self.to_json(), json_file, ensure_ascii=False, indent=2)
+
+    @staticmethod
+    def load(path: str) -> "NameTag4Mappings":
+        """Load the mappings from the given JSON file, see `from_json`."""
+        with open(path, "r", encoding="utf-8") as json_file:
+            return NameTag4Mappings.from_json(json.load(json_file))
+
+    def tagset_masks(self) -> torch.Tensor:
+        """Return the `[1 + len(tagsets), len(labels)]` masks of the tagsets, indexed by the tagset ids.
+
+        The row `0` allows all labels (no tagset); the row `1 + i` allows `OUTSIDE`
+        and the labels of the tagset `tagsets[i]`.
+        """
+        masks = torch.zeros(1 + len(self.tagsets), len(self.labels))
+        if self.multitagset:
+            label_tagsets = [label.partition(":")[0] for label in self.labels]
+            for i, tagset in enumerate(self.tagsets, start=1):
+                for j, label_tagset in enumerate(label_tagsets):
+                    if j != 0 and label_tagset != tagset:
+                        masks[i, j] = MASKED
+        return masks
+
+
+class NameTag4Dataset(torch.utils.data.Dataset):
+    """Windows of words of LinPipe corpora, with their gold labels and tagsets.
+
+    The corpora are kept as given, the words are read from them when an item is
+    requested. Additionally, the dataset keeps:
+    - `windows`: an `[N, 4]` array of `(corpus, document, word_start, word_end)`,
+      the corpora following each other, so that the predictions can be put back
+      into the documents;
+    - the gold label ids of all words, one `int32` per word; one label per word
+      means only flat (non-nested, non-overlapping) entities, see the module docstring.
+
+    An item is a tuple `(words, labels, tagset_id)`: the (normalized) words of the
+    window, the `int64` array of their label ids (all `IGNORE` without labels), and
+    the tagset id of the corpus.
+    """
+    def __init__(
+        self,
+        corpora: Sequence[linpipe.Corpus],
+        tokenizer: tokenizers.Tokenizer,
+        *,
+        mappings: NameTag4Mappings | None = None,
+        tagsets: Sequence[str | None] | None = None,
+        labels_selectors: str | None = "labeled_tokens:span_encoding=BIO",
+        tokens_selectors: str = "tokens",
+        max_length: int = 512,
+    ) -> None:
+        """Create the dataset, tokenizing all documents once to compute the windows.
+
+        Args:
+          corpora: the corpora; the same corpus can be given several times to upsample it.
+          tokenizer: the HF `tokenizers.Tokenizer` of the pre-trained model; a copy without
+            truncation and padding is used.
+          mappings: the mappings of the training data. When `None`, the dataset is the
+            training data and creates the mappings, adding all its labels.
+          tagsets: the tagsets of the individual corpora; `None` (for all corpora or an
+            individual one) uses the tagset of the labels view of its documents.
+          labels_selectors: the selectors of the gold labels, by default the BIO-encoded
+            labeled tokens, as read from a CoNLL-like file. Either a `LabeledTokensView`,
+            whose labels are used directly (`IOB` encoded ones are silently converted to
+            `BIO`, so the model is trained on and predicts BIO even for IOB data; the
+            default selectors match only BIO layers, so select an IOB layer explicitly,
+            e.g., `layer_name=ner`; `NONE` encoded ones, e.g., `layer_name=tags`, are
+            taken as they are), or
+            a `LabeledTokenSpansView` (e.g., `layer_name=entity_types`), whose spans are
+            converted to BIO labels; only flat entities are supported, so nested and
+            overlapping spans are dropped, keeping the outermost (or first starting) ones. The words are the
+            tokens of the labels. Pass `None` for data without labels.
+          tokens_selectors: the selectors of the words, used only when `labels_selectors` is `None`.
+          max_length: the maximum number of subwords of an input, including special tokens.
+            A `tokenizers.Tokenizer` does not know it, so pass the value of the pre-trained
+            model (e.g., `model_max_length` of its `transformers` tokenizer), and use the same
+            value for training, dev, test, and inference.
+        """
+        if tagsets is not None and len(tagsets) != len(corpora):
+            raise ValueError(f"Got {len(tagsets)} tagsets for {len(corpora)} corpora")
+
+        self._corpora = list(corpora)
+        self._labels_selectors = labels_selectors
+        self._tokens_selectors = tokens_selectors
+        self._training = mappings is None
+
+        self._tokenizer = self.prepare_tokenizer(tokenizer)
+        self._init_special_tokens(max_length)
+
+        # Find the tagsets of the corpora, and in training, create the mappings.
+        self._corpus_tagsets = [
+            (tagsets[i] if tagsets is not None and tagsets[i] is not None else self._labels_tagset(corpus)) or ""
+            for i, corpus in enumerate(self._corpora)]
+        if mappings is None:
+            mappings = NameTag4Mappings(tagsets=sorted(set(filter(None, self._corpus_tagsets))))
+        if mappings.multitagset and not all(self._corpus_tagsets):
+            missing = ", ".join(str(i) for i, tagset in enumerate(self._corpus_tagsets) if not tagset)
+            raise ValueError(f"The multitagset model needs a tagset for every corpus, but corpora {missing} have none")
+        self._mappings = mappings
+        self._corpus_tagset_ids = [mappings.tagset_id(tagset) for tagset in self._corpus_tagsets]
+
+        # Compute the windows and the label ids.
+        windows, self._labels, self._label_offsets = [], [], []
+        self._dropped_spans, self._unknown_labels, self._repaired_labels = 0, 0, 0
+        for corpus_index, corpus in enumerate(self._corpora):
+            corpus_labels, offsets = [], [0]
+            documents = corpus.documents()
+            for batch_start in range(0, len(documents), TOKENIZATION_BATCH):
+                batch = []  # (document_index, words) of the documents of this batch
+                for document_index in range(batch_start, min(batch_start + TOKENIZATION_BATCH, len(documents))):
+                    document = documents[document_index]
+                    tokens_view, labels_view = self._views(document)
+                    words = self._words(tokens_view, 0, tokens_view.num_tokens())
+                    labels = self._label_ids(labels_view, len(words), self._corpus_tagsets[corpus_index])
+                    corpus_labels.append(labels)
+                    offsets.append(offsets[-1] + len(labels))
+                    batch.append((document_index, words))
+
+                counts = self._subword_counts([words for _, words in batch])
+                for (document_index, _), document_counts in zip(batch, counts):
+                    windows.extend((corpus_index, document_index, start, end)
+                                   for start, end in self._split(document_counts))
+            self._labels.append(np.concatenate(corpus_labels) if corpus_labels else np.zeros(0, np.int32))
+            self._label_offsets.append(np.array(offsets, np.int64))
+
+        self._windows = np.array(windows, np.int64).reshape(-1, 4)
+        self._corpus_sizes = np.bincount(self._windows[:, 0], minlength=len(self._corpora)).tolist()
+        self._tagset_masks = mappings.tagset_masks()
+
+        if self._dropped_spans:
+            # Only flat entities are supported for now, see the module docstring.
+            print(f"Dropped {self._dropped_spans} nested or overlapping spans, as only flat entities can be BIO-encoded",
+                  file=sys.stderr, flush=True)
+        if self._repaired_labels:
+            print(f"Changed {self._repaired_labels} I- labels not continuing a span of the same type to B-"
+                  " (converting IOB, or repairing invalid BIO)", file=sys.stderr, flush=True)
+        if self._unknown_labels:
+            print(f"Found {self._unknown_labels} words with labels unknown to the training mappings, ignored as {IGNORE}",
+                  file=sys.stderr, flush=True)
+
+    # Properties
+
+    @property
+    def corpora(self) -> list[linpipe.Corpus]:
+        """The corpora of the dataset."""
+        return self._corpora
+
+    @property
+    def mappings(self) -> NameTag4Mappings:
+        """The label and tagset mappings; created by the training dataset and shared by the others."""
+        return self._mappings
+
+    @property
+    def windows(self) -> np.ndarray:
+        """The `[N, 4]` array of the items as `(corpus, document, word_start, word_end)`."""
+        return self._windows
+
+    @property
+    def corpus_sizes(self) -> list[int]:
+        """The number of items of every corpus; the items of corpus `i` follow those of corpus `i - 1`."""
+        return self._corpus_sizes
+
+    @property
+    def tagset_masks(self) -> torch.Tensor:
+        """The `[1 + len(mappings.tagsets), len(mappings.labels)]` tagset masks indexed by the tagset ids."""
+        return self._tagset_masks
+
+    @property
+    def max_length(self) -> int:
+        """The maximum number of subwords of an input, including special tokens."""
+        return self._max_length
+
+    @property
+    def tokenizer(self) -> tokenizers.Tokenizer:
+        """The tokenizer as used by the dataset, i.e., after `prepare_tokenizer`."""
+        return self._tokenizer
+
+    # Tokenizer loading, preparing, and saving
+
+    @staticmethod
+    def load_tokenizer(hf_plm: str, load_dirname: str | None = None) -> tokenizers.Tokenizer:
+        """Load the tokenizer saved with a model, or the tokenizer of the HF pre-trained model.
+
+        Args:
+          hf_plm: the name of the HF pre-trained model, used when no tokenizer is saved in `load_dirname`.
+          load_dirname: the directory of a saved model, possibly containing `TOKENIZER_FILENAME`.
+
+        Raises:
+          Exception: if the saved tokenizer exists but cannot be loaded; a corrupted model
+            is reported rather than silently combined with a different tokenizer.
+        """
+        if load_dirname is not None:
+            path = os.path.join(load_dirname, TOKENIZER_FILENAME)
+            if os.path.isfile(path):
+                return tokenizers.Tokenizer.from_file(path)
+            print(f"No tokenizer saved in '{load_dirname}', loading '{hf_plm}' from the HF hub or the local HF cache",
+                  file=sys.stderr, flush=True)
+        return tokenizers.Tokenizer.from_pretrained(hf_plm)
+
+    @staticmethod
+    def prepare_tokenizer(tokenizer: tokenizers.Tokenizer) -> tokenizers.Tokenizer:
+        """Return a copy of the tokenizer suitable for tokenizing pre-split words.
+
+        - Truncation and padding are disabled, as the dataset handles the input length itself.
+        - Byte-level BPE pre-tokenizers (GPT-2, RoBERTa, RobeCzech, ...) get `add_prefix_space`,
+          so that every word is tokenized as if preceded by a space, as in running text;
+          otherwise, the words would be split into subwords the model never saw at their positions.
+          This replaces the list of models needing `add_prefix_space` in NameTag 3.
+
+        Afterwards, the tokenization of a few pre-split words is compared with the tokenization
+        of the same words as running text, and a warning is printed if they differ.
+        """
+        config = json.loads(tokenizer.to_str())
+        config["truncation"], config["padding"] = None, None
+
+        def add_prefix_space(node: object) -> None:
+            if isinstance(node, dict):
+                if node.get("type") == "ByteLevel" and "add_prefix_space" in node:
+                    node["add_prefix_space"] = True
+                for value in node.values():
+                    add_prefix_space(value)
+            elif isinstance(node, list):
+                for value in node:
+                    add_prefix_space(value)
+        add_prefix_space(config.get("pre_tokenizer"))
+        prepared = tokenizers.Tokenizer.from_str(json.dumps(config))
+
+        words = ["Hello", "world", "from", "Prague"]
+        pretokenized = prepared.encode(words, is_pretokenized=True, add_special_tokens=False).ids
+        running_text = prepared.encode(" ".join(words), add_special_tokens=False).ids
+        if pretokenized != running_text:
+            print(f"Warning: the tokenizer tokenizes the pre-split words {words} differently than the same running text;"
+                  " the subwords may not match the pre-training", file=sys.stderr, flush=True)
+        return prepared
+
+    def save_tokenizer(self, dirname: str) -> None:
+        """Save the tokenizer as used by the dataset to `TOKENIZER_FILENAME` in the given directory."""
+        self._tokenizer.save(os.path.join(dirname, TOKENIZER_FILENAME))
+
+    # Dataset interface
+
+    def __len__(self) -> int:
+        return len(self._windows)
+
+    def __getitem__(self, index: int) -> tuple[list[str], np.ndarray, int]:
+        corpus, document, start, end = self._windows[index].tolist()
+        tokens_view, _ = self._views(self._corpora[corpus].documents()[document])
+        offset = self._label_offsets[corpus][document]
+        labels = self._labels[corpus][offset + start:offset + end].astype(np.int64)
+        return self._words(tokens_view, start, end), labels, self._corpus_tagset_ids[corpus]
+
+    def encode(self, words: Sequence[str]) -> tuple[list[int], list[int]]:
+        """Tokenize the words of an item into the subword ids and the indices of the first subword of every word.
+
+        Every word is represented by at least one subword (the unknown token when the
+        tokenizer produces none), and by at most as many subwords as fit into an input.
+        """
+        pieces = [[] for _ in words]
+        if words:
+            encoding = self._tokenizer.encode(list(words), is_pretokenized=True, add_special_tokens=False)
+            for subword_id, word_id in zip(encoding.ids, encoding.word_ids):
+                if word_id is not None:
+                    pieces[word_id].append(subword_id)
+
+        input_ids, start_token_ids = list(self._prefix_ids), []
+        for piece in pieces:
+            start_token_ids.append(len(input_ids))
+            input_ids.extend(piece[:self._budget] or [self._unk_id])
+        input_ids.extend(self._suffix_ids)
+        assert len(input_ids) <= self._max_length, "The window does not fit; was the tokenizer changed?"
+        return input_ids, start_token_ids
+
+    # Implementation
+
+    def _init_special_tokens(self, max_length: int) -> None:
+        """Find the special tokens added around an input, the unknown token, and the subword budget."""
+        plain = self._tokenizer.encode(["a"], is_pretokenized=True, add_special_tokens=False).ids
+        full = self._tokenizer.encode(["a"], is_pretokenized=True, add_special_tokens=True).ids
+        position = next((i for i in range(len(full) - len(plain) + 1) if full[i:i + len(plain)] == plain), None)
+        if position is None:
+            raise ValueError("Cannot find the special tokens added by the tokenizer")
+        self._prefix_ids, self._suffix_ids = full[:position], full[position + len(plain):]
+
+        unk_id = None
+        unk_token = getattr(self._tokenizer.model, "unk_token", None)
+        for token in ([unk_token] if isinstance(unk_token, str) else []) + ["<unk>", "[UNK]"]:
+            if unk_id is None:
+                unk_id = self._tokenizer.token_to_id(token)
+        if unk_id is None and isinstance(getattr(self._tokenizer.model, "unk_id", None), int):
+            unk_id = self._tokenizer.model.unk_id
+        if unk_id is None:
+            raise ValueError("Cannot find the unknown token of the tokenizer")
+        self._unk_id = unk_id
+
+        self._max_length = max_length
+        self._budget = max_length - len(self._prefix_ids) - len(self._suffix_ids)
+        if self._budget < 1:
+            raise ValueError(f"The max_length {max_length} leaves no space for subwords")
+
+    def _views(self, document: linpipe.Document) -> tuple[linpipe.TokensView, linpipe.View | None]:
+        """Return the tokens view and the labels view (or `None`) of the document."""
+        if self._labels_selectors is None:
+            return self._create_view(document, self._tokens_selectors, linpipe.TokensView), None
+        labels_view = self._create_view(
+            document, self._labels_selectors, linpipe.LabeledTokenSpansView, linpipe.LabeledTokensView)
+        if isinstance(labels_view, linpipe.LabeledTokenSpansView):
+            return labels_view.token_spans_view().tokens_view(), labels_view
+        return labels_view.tokens_view(), labels_view
+
+    @staticmethod
+    def _create_view(document: linpipe.Document, selectors: str, *view_types: type) -> linpipe.View:
+        view = document.create_view(selectors)
+        if not isinstance(view, view_types):
+            raise ValueError(f"The view selected by '{selectors}' is a '{view.type()}' view, "
+                             f"not one of {', '.join(view_type.__name__ for view_type in view_types)}")
+        return view
+
+    def _labels_tagset(self, corpus: linpipe.Corpus) -> str:
+        """Return the tagset of the labels views of the corpus, checking it is the same in all documents."""
+        if self._labels_selectors is None:
+            return ""
+        tagsets = {self._views(document)[1].tagset() for document in corpus.documents()}
+        if len(tagsets) > 1:
+            raise ValueError(f"The documents of a corpus have different tagsets {', '.join(sorted(tagsets))}")
+        return tagsets.pop() if tagsets else ""
+
+    def _words(self, tokens_view: linpipe.TokensView, start: int, end: int) -> list[str]:
+        """Return the words of the given range of tokens, NFC-normalized and truncated; the casing is kept."""
+        return [unicodedata.normalize("NFC", tokens_view.token(i)[:MAX_CHARS_PER_WORD]) for i in range(start, end)]
+
+    def _label_ids(self, labels_view: linpipe.View | None, num_words: int, tagset: str) -> np.ndarray:
+        """Return the label ids of the words, `IGNORE` for unknown labels or without labels.
+
+        Every word gets exactly one label, so only flat entities are representable;
+        nested and overlapping spans are dropped, see the module docstring.
+        """
+        if labels_view is None:
+            return np.full(num_words, IGNORE, np.int32)
+
+        if isinstance(labels_view, linpipe.LabeledTokensView):
+            if labels_view.span_encoding() == "NONE":
+                labels = [labels_view.label(i) for i in range(num_words)]
+            else:
+                labels = self._to_bio([labels_view.label(i) or OUTSIDE for i in range(num_words)])
+        else:
+            # Convert spans to BIO, keeping the outermost spans in case of nesting or overlap.
+            # FLAT ENTITIES ONLY: linpipe keeps spans sorted by start ascending and then end
+            # descending (enforced by TokenSpansLayer.add_span), so a span starting before
+            # `last_end` is nested in, overlaps, or duplicates the previously kept span. BIO
+            # cannot represent it, so it is dropped and counted. Replace this when adding
+            # nested and overlapping entities.
+            labels, spans, last_end = [OUTSIDE] * num_words, labels_view.token_spans_view(), 0
+            for i in range(spans.num_spans()):
+                span = spans.span(i)
+                if span.start() >= span.end():
+                    continue
+                if span.start() < last_end:
+                    self._dropped_spans += 1
+                    continue
+                label = labels_view.label(i)
+                labels[span.start()] = f"B-{label}"
+                for j in range(span.start() + 1, span.end()):
+                    labels[j] = f"I-{label}"
+                last_end = span.end()
+
+        label_ids = np.empty(num_words, np.int32)
+        for i, label in enumerate(labels):
+            label_id = self._mappings.labels.index(self._mappings.encode_label(label, tagset), add_missing=self._training)
+            if label_id is None:
+                self._unknown_labels += 1
+            label_ids[i] = IGNORE if label_id is None else label_id
+        return label_ids
+
+    def _to_bio(self, labels: list[str]) -> list[str]:
+        """Normalize IOB1 or BIO labels to valid BIO, starting every span with `B-`.
+
+        An `I-` label not continuing a span of the same type starts a new span; this
+        converts IOB1 (where a span starts with `I-` unless it follows a span of the
+        same type) and repairs invalid BIO. Labels other than `O`, `B-*`, and `I-*`
+        are rejected. Per-word BIO and IOB labels are flat by construction, so nothing
+        is dropped here.
+
+        The conversion is silent apart from the printed number of changed labels: the
+        original encoding is not kept, so the model is trained on and predicts BIO even
+        for IOB input, see "BIO only" in the module docstring.
+        """
+        bio, previous = [], OUTSIDE
+        for label in labels:
+            if label != OUTSIDE and not label.startswith(("B-", "I-")):
+                raise ValueError(f"The label '{label}' is not a valid IOB/BIO label")
+            if label.startswith("I-") and previous[2:] != label[2:]:
+                label = "B-" + label[2:]
+                self._repaired_labels += 1
+            bio.append(label)
+            previous = label
+        return bio
+
+    def _subword_counts(self, documents: list[list[str]]) -> list[np.ndarray]:
+        """Return the number of subwords of every word, as used by `encode`."""
+        encodings = self._tokenizer.encode_batch(documents, is_pretokenized=True, add_special_tokens=False)
+        counts = []
+        for words, encoding in zip(documents, encodings):
+            word_ids = [word_id for word_id in encoding.word_ids if word_id is not None]
+            counts.append(np.clip(np.bincount(np.array(word_ids, np.int64), minlength=len(words)), 1, self._budget))
+        return counts
+
+    def _split(self, counts: np.ndarray) -> Iterator[tuple[int, int]]:
+        """Greedily split the words of a document into windows whose subwords fit the budget."""
+        start, length = 0, 0
+        for word, count in enumerate(counts):
+            if length + count > self._budget:
+                yield start, word
+                start, length = word, 0
+            length += count
+        if length:
+            yield start, len(counts)
+
+
+class NameTag4TransformedDataset(minnt.TransformedDataset):
+    """Tokenizes the items of a [NameTag4Dataset][] and collates them into padded batches.
+
+    Use `self.dataloader(batch_size, sampler=..., ...)` to create the DataLoader, so that
+    `collate` is used. With `minnt.TrainableModule.predict`, pass `data_with_labels=True`.
+    """
+    dataset: NameTag4Dataset
+
+    def transform(self, words: list[str], labels: np.ndarray, tagset_id: int) -> tuple[tuple, torch.Tensor]:
+        input_ids, start_token_ids = self.dataset.encode(words)
+        return (torch.tensor(input_ids), torch.tensor(start_token_ids), tagset_id), torch.from_numpy(labels)
+
+    def collate(self, batch: list[tuple[tuple, torch.Tensor]]) -> tuple[tuple, torch.Tensor]:
+        inputs, labels = zip(*batch)
+        input_ids, start_token_ids, tagset_ids = zip(*inputs)
+        pad = torch.nn.utils.rnn.pad_sequence
+        return (
+            pad(input_ids, batch_first=True, padding_value=PAD),
+            pad(start_token_ids, batch_first=True, padding_value=PAD),
+            self.dataset.tagset_masks[torch.tensor(tagset_ids)],
+        ), pad(labels, batch_first=True, padding_value=IGNORE)
+
+
+class CorporaSampler(torch.utils.data.Sampler[int]):
+    """Samples the items of several corpora concatenated in one dataset, according to corpus weights.
+
+    Each epoch, the corpus of every sample is drawn according to the weights; the
+    samples of every corpus are then drawn without replacement, cycling through new
+    permutations of the corpus when it is upsampled, and finally all samples are shuffled.
+    """
+    SAMPLINGS = ("concatenate", "proportional", "uniform", "temperature", "temperature_logits", "temperature_probs")
+
+    def __init__(self, corpus_sizes: Sequence[int], sampling: str = "concatenate", *, temperature: float = 2.0,
+                 num_samples: int | None = None, seed: int | None = None) -> None:
+        """Create the sampler.
+
+        Args:
+          corpus_sizes: the number of items of the individual corpora, e.g., `NameTag4Dataset.corpus_sizes`.
+          sampling: `concatenate` shuffles all items (each exactly once per epoch, unless
+            `num_samples` differs); the others draw the corpora according to `weights`.
+          temperature: the temperature of the temperature samplings.
+          num_samples: the number of samples per epoch (e.g., `steps_per_epoch * batch_size`);
+            the total number of items by default.
+          seed: the seed of the sampler's generator, which keeps its state across epochs.
+        """
+        self.corpus_sizes = list(corpus_sizes)
+        self.sampling = sampling
+        self.probabilities = torch.tensor(self.weights(self.corpus_sizes, sampling, temperature), dtype=torch.float64)
+        self.num_samples = sum(self.corpus_sizes) if num_samples is None else num_samples
+        self.generator = torch.Generator()
+        if seed is not None:
+            self.generator.manual_seed(seed)
+        else:
+            self.generator.seed()
+
+    @staticmethod
+    def weights(corpus_sizes: Sequence[int], sampling: str, temperature: float = 2.0) -> list[float]:
+        """Return the sampling probabilities of the corpora; empty corpora get 0."""
+        sizes = np.array(corpus_sizes, np.float64)
+        if sampling not in CorporaSampler.SAMPLINGS:
+            raise ValueError(f"Unknown sampling '{sampling}', expected one of {', '.join(CorporaSampler.SAMPLINGS)}")
+        if not sizes.sum():
+            raise ValueError("Cannot sample from empty corpora")
+        proportions = sizes / sizes.sum()
+        if sampling in ("concatenate", "proportional"):
+            weights = proportions
+        elif sampling == "uniform":
+            weights = np.ones_like(sizes)
+        elif sampling in ("temperature", "temperature_logits"):
+            weights = np.exp(proportions / temperature)
+        else:  # temperature_probs
+            weights = proportions ** (1 / temperature)
+        weights = np.where(sizes > 0, weights, 0.0)
+        return (weights / weights.sum()).tolist()
+
+    def __len__(self) -> int:
+        return self.num_samples
+
+    def __iter__(self) -> Iterator[int]:
+        if self.sampling == "concatenate":
+            # Permutations of all items, cycled when more samples are required.
+            total = sum(self.corpus_sizes)
+            for start in range(0, self.num_samples, total):
+                yield from torch.randperm(total, generator=self.generator)[:self.num_samples - start].tolist()
+            return
+
+        offsets = np.concatenate([[0], np.cumsum(self.corpus_sizes)]).tolist()
+        choices = torch.multinomial(self.probabilities, self.num_samples, replacement=True, generator=self.generator)
+        counts = torch.bincount(choices, minlength=len(self.corpus_sizes)).tolist()
+
+        indices = []
+        for corpus, count in enumerate(counts):
+            size = self.corpus_sizes[corpus]
+            for _ in range(math.ceil(count / size) if size else 0):
+                take = min(count, size)
+                indices.append(offsets[corpus] + torch.randperm(size, generator=self.generator)[:take])
+                count -= take
+        indices = torch.cat(indices) if indices else torch.zeros(0, dtype=torch.int64)
+        yield from indices[torch.randperm(len(indices), generator=self.generator)].tolist()
