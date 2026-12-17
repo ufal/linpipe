@@ -24,41 +24,42 @@ The data flow is split between three classes:
 - [CorporaSampler][] samples the items of the individual corpora (temperature sampling
   and others), and is passed to `NameTag4TransformedDataset.dataloader(sampler=...)`.
 
-Flat entities only:
-    The model is a token classifier with exactly one BIO label per word, so it can
-    represent only *flat* entities: entities that neither nest in nor overlap with
-    each other. Consequently:
+Label encoding:
+    The model is a token classifier with exactly one label per word. Nested and
+    overlapping entities are represented by linearized multilabels, the `NESTED_BIO`
+    span encoding of LinPipe: the BIO labels of all entities covering a word are joined
+    by `|`, ordered as LinPipe orders spans (earlier starting first, outer before inner),
+    e.g., `I-ORG|B-LOC` for `China` in `[Bank of [China]LOC]ORG`; see Straková et al.,
+    2019, "Neural Architectures for Nested NER through Linearization"
+    (https://aclanthology.org/P19-1527/). Without nesting, the labels are plain BIO.
 
-    - BIO and IOB labeled tokens are flat by construction and are fully supported,
-      but the model always works in BIO, see "BIO only" below.
-    - From labeled token spans, only the outermost spans are kept: a span starting
-      inside an already kept span (a nested, an overlapping, or a duplicate one) is
-      dropped, and the number of dropped spans is printed. E.g., of `[Bank of [China]]`,
-      only `Bank of China` is kept; of two overlapping spans, the one starting first.
-    - Dev and test data with nested entities can still be evaluated against their
-      original spans, but the inner entities will always count as missed.
-
-    TODO: Nested and overlapping entities are planned, still as one label per word:
-    the BIO labels of all entities covering a word are concatenated by `|` into one
-    multilabel, ordered as linpipe orders spans (earlier starting first, outermost
-    first), e.g., `I-ORG|B-LOC`; see Straková et al., 2019, "Neural Architectures for
-    Nested NER through Linearization" (https://aclanthology.org/P19-1527/). This will
-    replace the dropping of nested and overlapping spans in `_label_ids`.
-
-BIO only:
-    The model is trained on, and therefore predicts, BIO labels only (every entity
-    starts with `B-`), whatever the encoding of the input:
+    Every span-encoded input is decoded to spans and encoded again by `encode_nested_bio`,
+    so the model is trained on, and therefore predicts, canonical `NESTED_BIO` labels
+    (plain BIO for flat data), whatever the encoding of the input:
 
     - IOB (IOB1) labeled tokens, where an entity starts with `I-` unless it directly
-      follows an entity of the same type, are converted to BIO; only the number of
-      changed labels is printed, the conversion itself is otherwise silent.
-    - Invalid BIO, i.e., an `I-` not continuing an entity of the same type, is
-      repaired the same way, by starting a new entity.
-    - The label mappings saved with the model contain BIO labels only.
+      follows an entity of the same type, are converted; only the number of changed
+      labels is printed, the conversion itself is otherwise silent.
+    - Invalid BIO or NESTED_BIO, i.e., an `I-` not continuing an entity of the same
+      type, is repaired the same way, by starting a new entity.
+    - NESTED_BIO labels in a different order (e.g., `B-LOC|B-ORG` above) are reordered.
+    - Labeled token spans are encoded with all nested, overlapping, and duplicate spans.
+    - The label mappings saved with the model contain the canonical labels only.
 
-    Consequently, predictions are BIO even for IOB input data; convert them back when
-    an IOB output is required. Note that both encodings describe the same entities,
-    so evaluation on entities (e.g., `SpanF1`) is not affected.
+    Consequently, predictions are `NESTED_BIO` (plain BIO for flat data) even for IOB
+    input data; `decode_nested_bio` converts them to spans. All the encodings describe
+    the same entities, so evaluation on entities (e.g., `SpanF1`) is not affected.
+
+    Limitations:
+
+    - Crossing spans of the same type (e.g., `PER` on words 0-1 and `PER` on words 1-2)
+      have the same encoding as nested ones (`PER` on words 0-2 containing `PER` on
+      word 1), so the model learns and predicts them as nested; their number is printed.
+    - Every combination of nested labels is a separate output class, so rare
+      combinations are learned poorly, and combinations missing in the training data
+      cannot be predicted at all (in dev and test, they become `IGNORE`).
+    - Entity types must not contain `|`, and in the multitagset setting, tagset names
+      must not contain `:`.
 
 A batch is a pair `(input_ids, start_token_ids, tagset_masks), labels`:
 
@@ -81,6 +82,7 @@ Example:
     ```
 """
 
+import collections
 import dataclasses
 import json
 import math
@@ -107,6 +109,12 @@ MASKED = -1e9
 OUTSIDE = "O"
 """The label of words outside any span; shared by all tagsets."""
 
+NESTED_SEPARATOR = "|"
+"""The separator of the BIO labels of nested spans in a `NESTED_BIO` label, e.g., `I-ORG|B-LOC`."""
+
+SPAN_ENCODINGS = ("BIO", "IOB", "NESTED_BIO")
+"""The span encodings of the labeled tokens layers used as labels by default."""
+
 MAX_CHARS_PER_WORD = 200
 """Longer words are truncated before tokenization, as in NameTag 3."""
 
@@ -115,6 +123,68 @@ TOKENIZATION_BATCH = 256
 
 TOKENIZER_FILENAME = "tokenizer.json"
 """The file name of the tokenizer saved with a model, see `NameTag4Dataset.save_tokenizer`."""
+
+
+def encode_nested_bio(spans: Sequence[tuple[int, int, str]], num_words: int) -> list[str]:
+    """Encode labeled spans `(start, end, label)` as `NESTED_BIO` labels, one per word.
+
+    The BIO labels of the spans covering a word are joined by `NESTED_SEPARATOR` in the
+    order in which LinPipe keeps spans (by start ascending, then by end descending), i.e.,
+    earlier starting spans first and outer spans before the spans nested in them;
+    words outside any span get `OUTSIDE`. Without nesting, the labels are plain BIO.
+    Empty spans are ignored.
+
+    Raises:
+      ValueError: if a span label is empty or contains `NESTED_SEPARATOR`.
+    """
+    parts = [[] for _ in range(num_words)]
+    for start, end, label in sorted(spans, key=lambda span: (span[0], -span[1])):
+        if not label or NESTED_SEPARATOR in label:
+            raise ValueError(f"The span label '{label}' is empty or contains '{NESTED_SEPARATOR}'")
+        for word in range(start, end):
+            parts[word].append(("B-" if word == start else "I-") + label)
+    return [NESTED_SEPARATOR.join(word_parts) if word_parts else OUTSIDE for word_parts in parts]
+
+
+def decode_nested_bio(labels: Sequence[str]) -> tuple[list[tuple[int, int, str]], int]:
+    """Decode `NESTED_BIO`, `BIO`, or `IOB` labels into labeled spans `(start, end, label)`.
+
+    In every label, `B-X` starts a new span, and `I-X` continues the earliest still
+    running span of type `X` not yet continued by the same label; an `I-X` without such
+    a span starts a new span (which converts IOB and repairs invalid BIO). The empty
+    label is the same as `OUTSIDE`.
+
+    The decoding is exact for spans encoded by `encode_nested_bio`, except for crossing
+    spans of the same type (e.g., `PER` on words 0-1 and `PER` on words 1-2), which have
+    the same encoding as nested ones and are decoded as nested.
+
+    Returns:
+      the spans sorted as LinPipe keeps them, and the number of `I-` labels starting a new span.
+
+    Raises:
+      ValueError: if a label is not `OUTSIDE` or a `NESTED_SEPARATOR`-joined list of `B-*` and `I-*` labels.
+    """
+    spans, running, repaired = [], [], 0  # running spans as (start, type), in the order of the previous label
+    for word, label in enumerate([*labels, OUTSIDE]):
+        available, continued = list(running), []
+        for part in label.split(NESTED_SEPARATOR) if label not in (OUTSIDE, "") else []:
+            prefix, entity = part[:2], part[2:]
+            if prefix not in ("B-", "I-") or not entity:
+                raise ValueError(
+                    f"The label '{label}' is not a valid BIO label or a '{NESTED_SEPARATOR}'-joined list of them")
+            match = None
+            if prefix == "I-":
+                match = next((i for i, span in enumerate(available) if span is not None and span[1] == entity), None)
+                repaired += match is None
+            if match is None:
+                continued.append((word, entity))
+            else:
+                continued.append(available[match])
+                available[match] = None
+        spans.extend((start, word, entity) for span in available if span is not None for start, entity in [span])
+        running = continued
+    spans.sort(key=lambda span: (span[0], -span[1]))
+    return spans, repaired
 
 
 @dataclasses.dataclass
@@ -232,8 +302,8 @@ class NameTag4Dataset(torch.utils.data.Dataset):
     - `windows`: an `[N, 4]` array of `(corpus, document, word_start, word_end)`,
       the corpora following each other, so that the predictions can be put back
       into the documents;
-    - the gold label ids of all words, one `int32` per word; one label per word
-      means only flat (non-nested, non-overlapping) entities, see the module docstring.
+    - the gold label ids of all words, one `int32` per word; nested entities are
+      represented by `NESTED_BIO` multilabels, see the module docstring.
 
     An item is a tuple `(words, labels, tagset_id)`: the (normalized) words of the
     window, the `int64` array of their label ids (all `IGNORE` without labels), and
@@ -246,7 +316,7 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         *,
         mappings: NameTag4Mappings | None = None,
         tagsets: Sequence[str | None] | None = None,
-        labels_selectors: str | None = "labeled_tokens:span_encoding=BIO",
+        labels_selectors: str | None = "",
         tokens_selectors: str = "tokens",
         max_length: int = 512,
     ) -> None:
@@ -260,17 +330,16 @@ class NameTag4Dataset(torch.utils.data.Dataset):
             training data and creates the mappings, adding all its labels.
           tagsets: the tagsets of the individual corpora; `None` (for all corpora or an
             individual one) uses the tagset of the labels view of its documents.
-          labels_selectors: the selectors of the gold labels, by default the BIO-encoded
-            labeled tokens, as read from a CoNLL-like file. Either a `LabeledTokensView`,
-            whose labels are used directly (`IOB` encoded ones are silently converted to
-            `BIO`, so the model is trained on and predicts BIO even for IOB data; the
-            default selectors match only BIO layers, so select an IOB layer explicitly,
-            e.g., `layer_name=ner`; `NONE` encoded ones, e.g., `layer_name=tags`, are
-            taken as they are), or
-            a `LabeledTokenSpansView` (e.g., `layer_name=entity_types`), whose spans are
-            converted to BIO labels; only flat entities are supported, so nested and
-            overlapping spans are dropped, keeping the outermost (or first starting) ones. The words are the
-            tokens of the labels. Pass `None` for data without labels.
+          labels_selectors: the selectors of the gold labels. The default empty selectors
+            choose, in every document, the latest labeled tokens layer whose span encoding
+            is one of `SPAN_ENCODINGS` (`BIO`, `IOB`, or `NESTED_BIO`), as read from
+            a CoNLL-like file. Otherwise, the selectors must select either
+            a `LabeledTokensView`: span-encoded labels are converted to canonical
+            `NESTED_BIO` labels (see "Label encoding" in the module docstring), and
+            `NONE` encoded ones (e.g., `layer_name=tags`) are taken as they are; or
+            a `LabeledTokenSpansView` (e.g., `labeled_token_spans`), whose spans, including
+            nested, overlapping, and duplicate ones, are encoded as `NESTED_BIO` labels.
+            The words are the tokens of the labels. Pass `None` for data without labels.
           tokens_selectors: the selectors of the words, used only when `labels_selectors` is `None`.
           max_length: the maximum number of subwords of an input, including special tokens.
             A `tokenizers.Tokenizer` does not know it, so pass the value of the pre-trained
@@ -294,6 +363,8 @@ class NameTag4Dataset(torch.utils.data.Dataset):
             for i, corpus in enumerate(self._corpora)]
         if mappings is None:
             mappings = NameTag4Mappings(tagsets=sorted(set(filter(None, self._corpus_tagsets))))
+            if mappings.multitagset and any(":" in tagset for tagset in mappings.tagsets):
+                raise ValueError(f"Tagset names must not contain ':', got {', '.join(mappings.tagsets)}")
         if mappings.multitagset and not all(self._corpus_tagsets):
             missing = ", ".join(str(i) for i, tagset in enumerate(self._corpus_tagsets) if not tagset)
             raise ValueError(f"The multitagset model needs a tagset for every corpus, but corpora {missing} have none")
@@ -302,7 +373,7 @@ class NameTag4Dataset(torch.utils.data.Dataset):
 
         # Compute the windows and the label ids.
         windows, self._labels, self._label_offsets = [], [], []
-        self._dropped_spans, self._unknown_labels, self._repaired_labels = 0, 0, 0
+        self._crossing_spans, self._unknown_labels, self._repaired_labels = 0, 0, 0
         for corpus_index, corpus in enumerate(self._corpora):
             corpus_labels, offsets = [], [0]
             documents = corpus.documents()
@@ -328,13 +399,12 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         self._corpus_sizes = np.bincount(self._windows[:, 0], minlength=len(self._corpora)).tolist()
         self._tagset_masks = mappings.tagset_masks()
 
-        if self._dropped_spans:
-            # Only flat entities are supported for now, see the module docstring.
-            print(f"Dropped {self._dropped_spans} nested or overlapping spans, as only flat entities can be BIO-encoded",
-                  file=sys.stderr, flush=True)
+        if self._crossing_spans:
+            print(f"Found {self._crossing_spans} crossing spans of the same type, whose NESTED_BIO encoding is the same"
+                  " as of nested spans; the model learns them as nested", file=sys.stderr, flush=True)
         if self._repaired_labels:
             print(f"Changed {self._repaired_labels} I- labels not continuing a span of the same type to B-"
-                  " (converting IOB, or repairing invalid BIO)", file=sys.stderr, flush=True)
+                  " (converting IOB, or repairing invalid BIO or NESTED_BIO)", file=sys.stderr, flush=True)
         if self._unknown_labels:
             print(f"Found {self._unknown_labels} words with labels unknown to the training mappings, ignored as {IGNORE}",
                   file=sys.stderr, flush=True)
@@ -502,11 +572,30 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         """Return the tokens view and the labels view (or `None`) of the document."""
         if self._labels_selectors is None:
             return self._create_view(document, self._tokens_selectors, linpipe.TokensView), None
+        if self._labels_selectors == "":
+            labels_view = self._default_labels_view(document)
+            return labels_view.tokens_view(), labels_view
         labels_view = self._create_view(
             document, self._labels_selectors, linpipe.LabeledTokenSpansView, linpipe.LabeledTokensView)
         if isinstance(labels_view, linpipe.LabeledTokenSpansView):
             return labels_view.token_spans_view().tokens_view(), labels_view
         return labels_view.tokens_view(), labels_view
+
+    @staticmethod
+    def _default_labels_view(document: linpipe.Document) -> linpipe.LabeledTokensView:
+        """Return the view of the latest labeled tokens layer with a span encoding from `SPAN_ENCODINGS`.
+
+        Selectors cannot express alternatives, so the layers are tried from the latest one.
+        """
+        for layer in reversed(list(document.layers())):
+            try:
+                view = layer.create_view("labeled_tokens")
+            except linpipe.LinPipeError:
+                continue
+            if isinstance(view, linpipe.LabeledTokensView) and view.span_encoding() in SPAN_ENCODINGS:
+                return view
+        raise ValueError(f"No labeled tokens layer with a span encoding from {', '.join(SPAN_ENCODINGS)} found; "
+                         "pass labels_selectors, e.g., 'labeled_token_spans', or None for data without labels")
 
     @staticmethod
     def _create_view(document: linpipe.Document, selectors: str, *view_types: type) -> linpipe.View:
@@ -532,37 +621,27 @@ class NameTag4Dataset(torch.utils.data.Dataset):
     def _label_ids(self, labels_view: linpipe.View | None, num_words: int, tagset: str) -> np.ndarray:
         """Return the label ids of the words, `IGNORE` for unknown labels or without labels.
 
-        Every word gets exactly one label, so only flat entities are representable;
-        nested and overlapping spans are dropped, see the module docstring.
+        Span-encoded labels and spans are converted to spans and then encoded as canonical
+        `NESTED_BIO` labels, see "Label encoding" in the module docstring.
         """
         if labels_view is None:
             return np.full(num_words, IGNORE, np.int32)
 
-        if isinstance(labels_view, linpipe.LabeledTokensView):
-            if labels_view.span_encoding() == "NONE":
-                labels = [labels_view.label(i) for i in range(num_words)]
-            else:
-                labels = self._to_bio([labels_view.label(i) or OUTSIDE for i in range(num_words)])
+        if isinstance(labels_view, linpipe.LabeledTokensView) and labels_view.span_encoding() == "NONE":
+            labels = [labels_view.label(i) for i in range(num_words)]
         else:
-            # Convert spans to BIO, keeping the outermost spans in case of nesting or overlap.
-            # FLAT ENTITIES ONLY: linpipe keeps spans sorted by start ascending and then end
-            # descending (enforced by TokenSpansLayer.add_span), so a span starting before
-            # `last_end` is nested in, overlaps, or duplicates the previously kept span. BIO
-            # cannot represent it, so it is dropped and counted. Replace this when adding
-            # nested and overlapping entities.
-            labels, spans, last_end = [OUTSIDE] * num_words, labels_view.token_spans_view(), 0
-            for i in range(spans.num_spans()):
-                span = spans.span(i)
-                if span.start() >= span.end():
-                    continue
-                if span.start() < last_end:
-                    self._dropped_spans += 1
-                    continue
-                label = labels_view.label(i)
-                labels[span.start()] = f"B-{label}"
-                for j in range(span.start() + 1, span.end()):
-                    labels[j] = f"I-{label}"
-                last_end = span.end()
+            if isinstance(labels_view, linpipe.LabeledTokensView):
+                spans, repaired = decode_nested_bio([labels_view.label(i) for i in range(num_words)])
+                self._repaired_labels += repaired
+            else:
+                token_spans = labels_view.token_spans_view()
+                spans = [(span.start(), span.end(), labels_view.label(i))
+                         for i, span in enumerate(map(token_spans.span, range(token_spans.num_spans())))
+                         if span.start() < span.end()]
+            labels = encode_nested_bio(spans, num_words)
+            # Crossing spans of the same type are decoded as nested ones; count the spans changed this way.
+            decoded, _ = decode_nested_bio(labels)
+            self._crossing_spans += sum((collections.Counter(spans) - collections.Counter(decoded)).values())
 
         label_ids = np.empty(num_words, np.int32)
         for i, label in enumerate(labels):
@@ -571,30 +650,6 @@ class NameTag4Dataset(torch.utils.data.Dataset):
                 self._unknown_labels += 1
             label_ids[i] = IGNORE if label_id is None else label_id
         return label_ids
-
-    def _to_bio(self, labels: list[str]) -> list[str]:
-        """Normalize IOB1 or BIO labels to valid BIO, starting every span with `B-`.
-
-        An `I-` label not continuing a span of the same type starts a new span; this
-        converts IOB1 (where a span starts with `I-` unless it follows a span of the
-        same type) and repairs invalid BIO. Labels other than `O`, `B-*`, and `I-*`
-        are rejected. Per-word BIO and IOB labels are flat by construction, so nothing
-        is dropped here.
-
-        The conversion is silent apart from the printed number of changed labels: the
-        original encoding is not kept, so the model is trained on and predicts BIO even
-        for IOB input, see "BIO only" in the module docstring.
-        """
-        bio, previous = [], OUTSIDE
-        for label in labels:
-            if label != OUTSIDE and not label.startswith(("B-", "I-")):
-                raise ValueError(f"The label '{label}' is not a valid IOB/BIO label")
-            if label.startswith("I-") and previous[2:] != label[2:]:
-                label = "B-" + label[2:]
-                self._repaired_labels += 1
-            bio.append(label)
-            previous = label
-        return bio
 
     def _subword_counts(self, documents: list[list[str]]) -> list[np.ndarray]:
         """Return the number of subwords of every word, as used by `encode`."""

@@ -21,7 +21,8 @@ import tokenizers
 from tokenizers import decoders, models, pre_tokenizers, processors, trainers
 
 from linpipe.training.nametag4.dataset import (
-    IGNORE, PAD, CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset)
+    IGNORE, PAD, CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset,
+    decode_nested_bio, encode_nested_bio)
 
 from documents import make_corpus, make_document
 
@@ -81,13 +82,39 @@ class TestNameTag4Dataset(unittest.TestCase):
                 dataset = self.dataset([make_corpus(document)], labels_selectors=selectors)
                 self.assertEqual(self.labels(dataset), expected)
 
-        with self.assertRaisesRegex(ValueError, "not a valid IOB/BIO label"):
+        with self.assertRaisesRegex(ValueError, "not a valid BIO label"):
             self.dataset([make_corpus(make_document(["a"], ner=["PER"]))])
 
-    def test_spans_keep_only_flat_outermost_entities(self) -> None:
-        document = make_document("Bank of China .".split(), spans=[(0, 3, "ORG"), (2, 3, "LOC")])
+    def test_nested_spans_are_linearized(self) -> None:
+        document = make_document("Bank of China .".split(), spans=[(0, 3, "ORG"), (2, 3, "LOC"), (2, 3, "LOC")])
         dataset = self.dataset([make_corpus(document)], labels_selectors="labeled_token_spans")
-        self.assertEqual(self.labels(dataset), ["B-ORG", "I-ORG", "I-ORG", "O"])
+        self.assertEqual(self.labels(dataset), ["B-ORG", "I-ORG", "I-ORG|B-LOC|B-LOC", "O"])
+
+    def test_same_type_crossing_spans_are_reported(self) -> None:
+        document = make_document("a b c".split(), spans=[(0, 2, "PER"), (1, 3, "PER")])
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            dataset = NameTag4Dataset([make_corpus(document)], self.tokenizer, labels_selectors="labeled_token_spans")
+        self.assertEqual(self.labels(dataset), ["B-PER", "I-PER|B-PER", "I-PER"])
+        self.assertIn("Found 2 crossing spans of the same type", stderr.getvalue())
+
+    def test_nested_bio_labels_are_canonicalized(self) -> None:
+        document = make_document("Bank of China .".split(), ner=["B-ORG", "I-ORG", "B-LOC|I-ORG", "O"],
+                                 ner_encoding="NESTED_BIO")
+        self.assertEqual(self.labels(self.dataset([make_corpus(document)])), ["B-ORG", "I-ORG", "I-ORG|B-LOC", "O"])
+
+    def test_default_labels_are_the_latest_span_encoded_layer(self) -> None:
+        document = make_document("Bank of China".split(), ner=["B-ORG", "I-ORG", "I-ORG"])
+        words = document.create_view("tokens")
+        for name, encoding, labels in [("nested", "NESTED_BIO", ["B-ORG", "I-ORG", "I-ORG|B-LOC"]),
+                                       ("upos", "NONE", ["PROPN", "ADP", "PROPN"])]:
+            layer = linpipe.LabeledTokensLayer(name, words, "conll", encoding)
+            for label in labels:
+                layer.add_label(label)
+            document.add_layer(layer)
+        self.assertEqual(self.labels(self.dataset([make_corpus(document)])), ["B-ORG", "I-ORG", "I-ORG|B-LOC"])
+
+        with self.assertRaisesRegex(ValueError, "No labeled tokens layer"):
+            self.dataset([make_corpus(make_document("a b".split(), tags=["X", "Y"]))])
 
     def test_long_documents_are_split_at_word_boundaries(self) -> None:
         words = " ".join(TEXTS * 3).split()
@@ -165,6 +192,40 @@ class TestNameTag4Dataset(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             dataset.save_tokenizer(directory)
             self.assertEqual(NameTag4Dataset.load_tokenizer("unused", directory).to_str(), dataset.tokenizer.to_str())
+
+
+class TestNestedBio(unittest.TestCase):
+    def test_round_trip(self) -> None:
+        for name, spans in [
+            ("flat", [(0, 2, "PER"), (3, 4, "LOC")]),
+            ("nested", [(0, 4, "ORG"), (1, 3, "ORG"), (2, 3, "LOC")]),
+            ("duplicate", [(0, 2, "PER"), (0, 2, "PER")]),
+            ("crossing of different types", [(0, 2, "ORG"), (1, 3, "PER")]),
+        ]:
+            with self.subTest(name):
+                labels = encode_nested_bio(spans, 5)
+                self.assertEqual(len(labels), 5)
+                self.assertEqual(decode_nested_bio(labels), (spans, 0))
+        self.assertEqual(encode_nested_bio([(0, 4, "ORG"), (1, 3, "ORG"), (2, 3, "LOC")], 5),
+                         ["B-ORG", "I-ORG|B-ORG", "I-ORG|I-ORG|B-LOC", "I-ORG", "O"])
+        # Spans starting on the same word: the outer one first, whatever the input order.
+        self.assertEqual(encode_nested_bio([(0, 1, "LOC"), (0, 3, "ORG")], 3), ["B-ORG|B-LOC", "I-ORG", "I-ORG"])
+
+    def test_same_type_crossing_decodes_as_nested(self) -> None:
+        labels = encode_nested_bio([(0, 2, "PER"), (1, 3, "PER")], 3)
+        self.assertEqual(decode_nested_bio(labels), ([(0, 3, "PER"), (1, 2, "PER")], 0))
+
+    def test_decoding_converts_iob_and_repairs(self) -> None:
+        self.assertEqual(decode_nested_bio(["I-PER", "I-PER", "B-PER", "", "I-LOC"]),
+                         ([(0, 2, "PER"), (2, 3, "PER"), (4, 5, "LOC")], 2))
+        self.assertEqual(decode_nested_bio(["B-ORG", "I-LOC|I-ORG"]), ([(0, 2, "ORG"), (1, 2, "LOC")], 1))
+
+    def test_invalid_input(self) -> None:
+        for labels in [["PER"], ["B-"], ["B-PER|"], ["B-PER||I-PER"]]:
+            with self.subTest(labels=labels), self.assertRaisesRegex(ValueError, "not a valid BIO label"):
+                decode_nested_bio(labels)
+        with self.assertRaisesRegex(ValueError, "contains"):
+            encode_nested_bio([(0, 1, "A|B")], 1)
 
 
 class TestCorporaSampler(unittest.TestCase):
