@@ -18,10 +18,11 @@ from collections.abc import Sequence
 
 import linpipe
 import tokenizers
+import torch
 from tokenizers import decoders, models, pre_tokenizers, processors, trainers
 
 from linpipe.training.nametag4.dataset import (
-    IGNORE, PAD, CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset,
+    IGNORE, PAD, UNKNOWN, CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset,
     decode_nested_bio, encode_nested_bio)
 
 from documents import make_corpus, make_document
@@ -131,7 +132,7 @@ class TestNameTag4Dataset(unittest.TestCase):
         dev = self.dataset([make_corpus(make_document(["Mary", "Google"], ner=["B-PER", "B-ORG"]))],
                            mappings=train.mappings)
         self.assertEqual(list(train.mappings.labels), ["O", "B-PER"])
-        self.assertEqual(dev[0][1].tolist(), [train.mappings.labels.index("B-PER"), IGNORE])
+        self.assertEqual(dev[0][1].tolist(), [train.mappings.labels.index("B-PER"), UNKNOWN])
 
     def test_multiple_and_repeated_tagsets(self) -> None:
         conll1 = make_corpus(make_document(["Mary"], ner=["B-PER"], tagset="conll"))
@@ -178,6 +179,24 @@ class TestNameTag4Dataset(unittest.TestCase):
         first_subwords = [dataset.tokenizer.id_to_token(input_ids[0, i].item()) for i in start_token_ids[0].tolist()]
         self.assertEqual(first_subwords, [dataset.tokenizer.encode(word, add_special_tokens=False).tokens[0]
                                           for word in ["Mary", "works", "."]])
+
+    def test_unknown_labels_and_padding_differ(self) -> None:
+        train = self.dataset([make_corpus(make_document("Mary works".split(), ner=["B-PER", "O"]))])
+        dev = self.dataset([make_corpus(make_document("Mary works at Google".split(), ner=["B-PER", "O", "O", "B-ORG"]),
+                                        make_document(["Mary"], ner=["B-PER"]))], mappings=train.mappings)
+        (_, start_token_ids, _), labels = next(iter(NameTag4TransformedDataset(dev).dataloader(batch_size=2)))
+
+        self.assertEqual(labels[0, 3].item(), UNKNOWN)
+        self.assertEqual(labels[1, 1:].tolist(), [IGNORE, IGNORE, IGNORE])
+        self.assertTrue(((labels != IGNORE) == (start_token_ids != PAD)).all())
+
+        logits = torch.zeros(*labels.shape, len(train.mappings.labels))
+        loss = torch.nn.functional.cross_entropy(logits.transpose(1, 2), labels.masked_fill(labels == UNKNOWN, IGNORE))
+        self.assertTrue(torch.isfinite(loss))
+
+        unlabeled = self.dataset([make_corpus(make_document("Mary works".split()))], mappings=train.mappings,
+                                 labels_selectors=None)
+        self.assertEqual(unlabeled[0][1].tolist(), [UNKNOWN, UNKNOWN])
 
     def test_byte_level_tokenizer_gets_prefix_space(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()) as stderr:
