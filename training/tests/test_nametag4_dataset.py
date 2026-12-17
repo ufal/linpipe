@@ -1,0 +1,195 @@
+# This file is part of LinPipe <http://github.com/ufal/linpipe/>.
+#
+# Copyright 2022-2026 Institute of Formal and Applied Linguistics, Faculty
+# of Mathematics and Physics, Charles University in Prague, Czech Republic.
+#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+"""Tests of the linpipe.training.nametag4.dataset module."""
+
+import collections
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+from collections.abc import Sequence
+
+import linpipe
+import tokenizers
+from tokenizers import decoders, models, pre_tokenizers, processors, trainers
+
+from linpipe.training.nametag4.dataset import (
+    IGNORE, PAD, CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset)
+
+from documents import make_corpus, make_document
+
+TEXTS = ["John Smith sleeps in New York .", "Prague is big .", "Mary works for Google in London ."]
+
+
+def make_wordpiece_tokenizer() -> tokenizers.Tokenizer:
+    """A tiny BERT-like WordPiece tokenizer, adding `[CLS] ... [SEP]`."""
+    tokenizer = tokenizers.Tokenizer(models.WordPiece(unk_token="[UNK]"))
+    tokenizer.pre_tokenizer = pre_tokenizers.Whitespace()
+    tokenizer.train_from_iterator(TEXTS * 10, trainers.WordPieceTrainer(
+        vocab_size=60, special_tokens=["[PAD]", "[UNK]", "[CLS]", "[SEP]"], show_progress=False))
+    tokenizer.post_processor = processors.BertProcessing(("[SEP]", 3), ("[CLS]", 2))
+    return tokenizer
+
+
+def make_byte_level_tokenizer() -> tokenizers.Tokenizer:
+    """A tiny RoBERTa-like byte-level BPE tokenizer without `add_prefix_space`, adding `<s> ... </s>`."""
+    tokenizer = tokenizers.Tokenizer(models.BPE(unk_token="<unk>"))
+    tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    tokenizer.decoder = decoders.ByteLevel()
+    tokenizer.train_from_iterator(TEXTS * 10, trainers.BpeTrainer(
+        vocab_size=300, special_tokens=["<s>", "<pad>", "</s>", "<unk>"],
+        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(), show_progress=False))
+    tokenizer.post_processor = processors.RobertaProcessing(("</s>", 2), ("<s>", 0))
+    return tokenizer
+
+
+class TestNameTag4Dataset(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tokenizer = make_wordpiece_tokenizer()
+
+    def dataset(self, corpora: Sequence[linpipe.Corpus], **kwargs) -> NameTag4Dataset:
+        with contextlib.redirect_stderr(io.StringIO()):
+            return NameTag4Dataset(corpora, self.tokenizer, **kwargs)
+
+    def labels(self, dataset: NameTag4Dataset, index: int = 0) -> list[str]:
+        return [dataset.mappings.decode_label(label) for label in dataset[index][1]]
+
+    def test_bio_labels(self) -> None:
+        dataset = self.dataset([make_corpus(make_document(
+            "John Smith sleeps in New York .".split(), ner=["B-PER", "I-PER", "O", "O", "B-LOC", "I-LOC", ""]))])
+        self.assertEqual(len(dataset), 1)
+        self.assertEqual(dataset[0][0], "John Smith sleeps in New York .".split())
+        self.assertEqual(self.labels(dataset), ["B-PER", "I-PER", "O", "O", "B-LOC", "I-LOC", "O"])
+        self.assertEqual(list(dataset.mappings.labels), ["O", "B-PER", "I-PER", "B-LOC", "I-LOC"])
+
+    def test_iob_and_invalid_bio_become_bio(self) -> None:
+        expected = ["B-PER", "I-PER", "O", "B-PER", "B-PER"]
+        for encoding, ner, selectors in [
+            ("IOB", ["I-PER", "I-PER", "O", "I-PER", "B-PER"], "layer_name=ner"),
+            ("BIO", ["I-PER", "I-PER", "O", "I-PER", "B-PER"], "labeled_tokens:span_encoding=BIO"),
+        ]:
+            with self.subTest(encoding=encoding):
+                document = make_document("a b c d e".split(), ner=ner, ner_encoding=encoding)
+                dataset = self.dataset([make_corpus(document)], labels_selectors=selectors)
+                self.assertEqual(self.labels(dataset), expected)
+
+        with self.assertRaisesRegex(ValueError, "not a valid IOB/BIO label"):
+            self.dataset([make_corpus(make_document(["a"], ner=["PER"]))])
+
+    def test_spans_keep_only_flat_outermost_entities(self) -> None:
+        document = make_document("Bank of China .".split(), spans=[(0, 3, "ORG"), (2, 3, "LOC")])
+        dataset = self.dataset([make_corpus(document)], labels_selectors="labeled_token_spans")
+        self.assertEqual(self.labels(dataset), ["B-ORG", "I-ORG", "I-ORG", "O"])
+
+    def test_long_documents_are_split_at_word_boundaries(self) -> None:
+        words = " ".join(TEXTS * 3).split()
+        dataset = self.dataset([make_corpus(make_document(words, ner=["O"] * len(words)))], max_length=16)
+        windows = dataset.windows[:, 2:].tolist()
+        self.assertGreater(len(windows), 1)
+        self.assertEqual(windows[0][0], 0)
+        self.assertEqual(windows[-1][1], len(words))
+        self.assertTrue(all(left[1] == right[0] for left, right in zip(windows, windows[1:])))
+        self.assertTrue(all(len(dataset.encode(dataset[i][0])[0]) <= 16 for i in range(len(dataset))))
+
+    def test_dev_does_not_extend_mappings(self) -> None:
+        train = self.dataset([make_corpus(make_document(["Mary"], ner=["B-PER"]))])
+        dev = self.dataset([make_corpus(make_document(["Mary", "Google"], ner=["B-PER", "B-ORG"]))],
+                           mappings=train.mappings)
+        self.assertEqual(list(train.mappings.labels), ["O", "B-PER"])
+        self.assertEqual(dev[0][1].tolist(), [train.mappings.labels.index("B-PER"), IGNORE])
+
+    def test_multiple_and_repeated_tagsets(self) -> None:
+        conll1 = make_corpus(make_document(["Mary"], ner=["B-PER"], tagset="conll"))
+        uner = make_corpus(make_document(["Mary"], ner=["B-PER"], tagset="uner"))
+        conll2 = make_corpus(make_document(["Paris"], ner=["B-MISC"], tagset="conll"))
+        dataset = self.dataset([conll1, uner, conll2])
+
+        mappings = dataset.mappings
+        self.assertEqual(mappings.tagsets, ["conll", "uner"])
+        self.assertEqual(mappings.tagset_labels(), {"conll": ["B-PER", "B-MISC"], "uner": ["B-PER"]})
+        self.assertEqual([dataset[i][2] for i in range(len(dataset))], [1, 2, 1])
+        allowed = {tagset: {mappings.labels.string(j) for j in range(len(mappings.labels))
+                            if dataset.tagset_masks[1 + i, j] == 0} for i, tagset in enumerate(mappings.tagsets)}
+        self.assertEqual(allowed, {"conll": {"O", "conll:B-PER", "conll:B-MISC"}, "uner": {"O", "uner:B-PER"}})
+
+        with self.assertRaisesRegex(ValueError, "Unknown tagset"):
+            self.dataset([make_corpus(make_document(["Mary"], ner=["B-PER"], tagset="other"))], mappings=mappings)
+
+    def test_mappings_json(self) -> None:
+        dataset = self.dataset([make_corpus(make_document(["Mary"], ner=["B-PER"], tagset=tagset))
+                                for tagset in ["a", "b"]])
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "mappings.json")
+            dataset.mappings.save(path)
+            loaded = NameTag4Mappings.load(path)
+        self.assertEqual(list(loaded.labels), list(dataset.mappings.labels))
+        self.assertEqual(loaded.tagsets, dataset.mappings.tagsets)
+        self.assertTrue((loaded.tagset_masks() == dataset.tagset_masks).all())
+
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            NameTag4Mappings.from_json({"labels": ["O", "a:B-PER"], "tagsets": {"a": ["B-PER"], "b": ["B-PER"]}})
+
+    def test_batches(self) -> None:
+        corpus = make_corpus(make_document("Mary works .".split(), ner=["B-PER", "O", "O"]),
+                             make_document(["Prague"], ner=["B-LOC"]))
+        dataset = self.dataset([corpus])
+        (input_ids, start_token_ids, tagset_masks), labels = next(iter(
+            NameTag4TransformedDataset(dataset).dataloader(batch_size=2)))
+
+        self.assertEqual(input_ids[:, 0].tolist(), [2, 2])  # [CLS]
+        self.assertEqual(start_token_ids.tolist()[1][1:], [PAD, PAD])
+        self.assertEqual(labels.tolist()[1][1:], [IGNORE, IGNORE])
+        self.assertEqual(tuple(tagset_masks.shape), (2, len(dataset.mappings.labels)))
+        first_subwords = [dataset.tokenizer.id_to_token(input_ids[0, i].item()) for i in start_token_ids[0].tolist()]
+        self.assertEqual(first_subwords, [dataset.tokenizer.encode(word, add_special_tokens=False).tokens[0]
+                                          for word in ["Mary", "works", "."]])
+
+    def test_byte_level_tokenizer_gets_prefix_space(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            dataset = NameTag4Dataset([make_corpus(make_document("Mary works .".split(), ner=["B-PER", "O", "O"]))],
+                                      make_byte_level_tokenizer())
+        self.assertNotIn("Warning", stderr.getvalue())
+        input_ids, start_token_ids = dataset.encode(dataset[0][0])
+        tokens = [dataset.tokenizer.id_to_token(i) for i in input_ids]
+        self.assertEqual((tokens[0], tokens[-1]), ("<s>", "</s>"))
+        self.assertTrue(all(tokens[i].startswith("Ġ") for i in start_token_ids))
+
+        with tempfile.TemporaryDirectory() as directory:
+            dataset.save_tokenizer(directory)
+            self.assertEqual(NameTag4Dataset.load_tokenizer("unused", directory).to_str(), dataset.tokenizer.to_str())
+
+
+class TestCorporaSampler(unittest.TestCase):
+    def test_weights(self) -> None:
+        for sampling, expected in [
+            ("proportional", [0.75, 0.25, 0.0]),
+            ("uniform", [0.5, 0.5, 0.0]),
+            ("temperature_probs", [0.634, 0.366, 0.0]),
+        ]:
+            with self.subTest(sampling=sampling):
+                weights = CorporaSampler.weights([300, 100, 0], sampling, temperature=2.0)
+                self.assertEqual([round(weight, 3) for weight in weights], expected)
+
+    def test_concatenate_is_a_permutation(self) -> None:
+        sampler = CorporaSampler([5, 3], "concatenate", seed=42)
+        self.assertEqual(sorted(sampler), list(range(8)))
+
+    def test_upsampling_and_epochs(self) -> None:
+        sampler = CorporaSampler([100, 10], "uniform", num_samples=2000, seed=42)
+        epoch1, epoch2 = list(sampler), list(sampler)
+        self.assertNotEqual(epoch1, epoch2)
+        counts = collections.Counter(index < 100 for index in epoch1)
+        self.assertAlmostEqual(counts[False] / len(epoch1), 0.5, delta=0.05)
+        self.assertEqual(set(index for index in epoch1 if index >= 100), set(range(100, 110)))
+
+
+if __name__ == "__main__":
+    unittest.main()

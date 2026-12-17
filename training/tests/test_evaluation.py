@@ -9,7 +9,6 @@
 """Tests of the linpipe.training.evaluation module."""
 
 import unittest
-from collections.abc import Sequence
 from unittest import mock
 
 import linpipe
@@ -17,49 +16,7 @@ import linpipe
 from linpipe.training.evaluation import (
     Accuracy, Evaluation, Metric, SpanF1, metrics)
 
-
-def make_document(tokens: list[str], tags: list[str] | None = None, spans: Sequence[tuple[int, int, str]] = (),
-                  prefix: str = "") -> linpipe.Document:
-    """Create a document with the given tokens, their tags, and labeled spans `(start, end, label)`.
-
-    The layers are named `text`, `words`, `tags`, `entities`, and `entity_types`,
-    with the latter three prefixed by `prefix`.
-    """
-    document = linpipe.Document()
-    text = linpipe.PlainTextLayer("text")
-    text.text = " ".join(tokens)
-    text = document.add_layer(text)
-
-    words = linpipe.TokensLayer("words", text.create_view("plain_text"))
-    for token in tokens:
-        words.add_token(token)
-    words = document.add_layer(words)
-
-    if tags is not None:
-        tags_layer = linpipe.LabeledTokensLayer(prefix + "tags", words.create_view("tokens"), "upos")
-        for tag in tags:
-            tags_layer.add_label(tag)
-        document.add_layer(tags_layer)
-
-    spans = sorted(spans, key=lambda span: (span[0], -span[1]))
-    entities = linpipe.TokenSpansLayer(prefix + "entities", words.create_view("tokens"))
-    for start, end, _ in spans:
-        entities.add_span(linpipe.Range(start, end))
-    entities = document.add_layer(entities)
-
-    entity_types = linpipe.LabeledTokenSpansLayer(prefix + "entity_types", entities.create_view("token_spans"), "conll")
-    for _, _, label in spans:
-        entity_types.add_label(label)
-    document.add_layer(entity_types)
-    return document
-
-
-def make_corpus(*documents: linpipe.Document) -> linpipe.Corpus:
-    """Create a corpus by moving the given documents into it."""
-    corpus = linpipe.Corpus()
-    for document in documents:
-        corpus.documents().push_back(document)
-    return corpus
+from documents import make_corpus, make_document
 
 
 SENTENCE = "John Smith sleeps in New York .".split()
