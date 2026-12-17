@@ -13,13 +13,15 @@
 namespace linpipe {
 
 TEST_CASE("SpanEncoding") {
-  for (SpanEncoding span_encoding : {SpanEncoding::NONE, SpanEncoding::IOB, SpanEncoding::BIO})
+  for (SpanEncoding span_encoding : {SpanEncoding::NONE, SpanEncoding::IOB, SpanEncoding::BIO, SpanEncoding::NESTED_BIO})
     CHECK(SpanEncoding::from_name(span_encoding.name()) == span_encoding);
   CHECK(SpanEncoding(SpanEncoding::BIO).name() == "BIO");
   CHECK(SpanEncoding::from_name("none") == SpanEncoding::NONE);
   CHECK(SpanEncoding::from_name("iob") == SpanEncoding::IOB);
   CHECK(SpanEncoding::from_name("Bio") == SpanEncoding::BIO);
-  for (const auto* name : {"", "IOB1", "IOB2", "BILOU"})
+  CHECK(SpanEncoding(SpanEncoding::NESTED_BIO).name() == "NESTED_BIO");
+  CHECK(SpanEncoding::from_name("NESTED_bio") == SpanEncoding::NESTED_BIO);
+  for (const auto* name : {"", "IOB1", "IOB2", "BILOU", "nested", "nested_IOB", "nestedBIO"})
     CHECK_THROWS_WITH_AS(SpanEncoding::from_name(name), doctest::Contains("Unsupported span encoding"), LinPipeError);
 }
 

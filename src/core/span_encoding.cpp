@@ -16,6 +16,7 @@ SpanEncoding SpanEncoding::from_name(std::string_view name) {
   if (str_ascii_icase_eq(name, "NONE")) return SpanEncoding::NONE;
   if (str_ascii_icase_eq(name, "IOB")) return SpanEncoding::IOB;
   if (str_ascii_icase_eq(name, "BIO")) return SpanEncoding::BIO;
+  if (str_ascii_icase_eq(name, "NESTED_BIO")) return SpanEncoding::NESTED_BIO;
   throw LinPipeError("Unsupported span encoding '{}'", name);
 }
 
@@ -27,6 +28,8 @@ std::string_view SpanEncoding::name() const {
       return "IOB";
     case SpanEncoding::BIO:
       return "BIO";
+    case SpanEncoding::NESTED_BIO:
+      return "NESTED_BIO";
   }
   throw LinPipeError("Unsupported span encoding value '{}'", static_cast<int>(value_));
 }
