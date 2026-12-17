@@ -19,7 +19,7 @@ TEST_CASE("SpanEncoding") {
   CHECK(SpanEncoding::from_name("none") == SpanEncoding::NONE);
   CHECK(SpanEncoding::from_name("iob") == SpanEncoding::IOB);
   CHECK(SpanEncoding::from_name("Bio") == SpanEncoding::BIO);
-  CHECK(SpanEncoding(SpanEncoding::NESTED_BIO).name() == "nested_BIO");
+  CHECK(SpanEncoding(SpanEncoding::NESTED_BIO).name() == "NESTED_BIO");
   CHECK(SpanEncoding::from_name("NESTED_bio") == SpanEncoding::NESTED_BIO);
   for (const auto* name : {"", "IOB1", "IOB2", "BILOU", "nested", "nested_IOB", "nestedBIO"})
     CHECK_THROWS_WITH_AS(SpanEncoding::from_name(name), doctest::Contains("Unsupported span encoding"), LinPipeError);

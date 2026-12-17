@@ -113,16 +113,16 @@ TEST_CASE("LabeledTokensLayer JSON") {
   loaded = Layer::create_from_json(copy, doc.get());
   CHECK(dynamic_cast<const LabeledTokensLayer&>(*loaded).span_encoding() == SpanEncoding::NONE);
 
-  // The nested BIO labels are stored with the canonical span encoding name, which is also a canonical selector.
+  // The nested BIO labels are stored with the canonical uppercase span encoding name, which is also a canonical selector.
   copy = json;
-  copy["span_encoding"] = "NESTED_BIO";
+  copy["span_encoding"] = "nested_bio";
   copy["labels"] = Json::array({"B-ORG|B-PER", "I-ORG", "O"});
   loaded = Layer::create_from_json(copy, doc.get());
   const auto& loaded_nested = dynamic_cast<const LabeledTokensLayer&>(*loaded);
   CHECK(loaded_nested.span_encoding() == SpanEncoding::NESTED_BIO);
   CHECK(loaded_nested.label(0) == "B-ORG|B-PER");
-  CHECK(loaded_nested.to_json()["span_encoding"] == "nested_BIO");
-  CHECK(fmt::to_string(loaded_nested.create_view({})->selectors()) == "type=labeled_tokens:tagset=conll:span_encoding=nested_BIO");
+  CHECK(loaded_nested.to_json()["span_encoding"] == "NESTED_BIO");
+  CHECK(fmt::to_string(loaded_nested.create_view({})->selectors()) == "type=labeled_tokens:tagset=conll:span_encoding=NESTED_BIO");
   CHECK(loaded_nested.matches(parse_selectors("span_encoding=nested_bio")));
   CHECK_FALSE(loaded_nested.matches(parse_selectors("span_encoding=BIO")));
 

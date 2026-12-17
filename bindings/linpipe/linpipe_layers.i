@@ -367,7 +367,7 @@ class TokensLayer : public Layer {
 
  Every token of the tokens view has a label, which is an empty string for tokens
  without a label. The labels can come from a tagset and can encode spans using
- a span encoding, one of `NONE`, `IOB`, `BIO`, and `nested_BIO`, see
+ a span encoding, one of `NONE`, `IOB`, `BIO`, and `NESTED_BIO`, see
  [linpipe.LabeledTokensView.span_encoding][].
 
  The labeled tokens layer provides a `labeled_tokens` view, which accepts the
@@ -390,7 +390,7 @@ class LabeledTokensLayer : public Layer {
          a layer of the same document, which the layer keeps alive.
        tagset: the tagset of the labels, empty when unknown.
        span_encoding: the span encoding of the labels, one of `NONE`, `IOB`,
-         `BIO`, and `nested_BIO`, matched case-insensitively.
+         `BIO`, and `NESTED_BIO`, matched case-insensitively.
 
      Raises:
        LinPipeError: if the span encoding is not supported.*/
@@ -428,7 +428,7 @@ class LabeledTokensLayer : public Layer {
 
      Returns:
        the span encoding of the labels, one of `NONE`, `IOB`, `BIO`, and
-       `nested_BIO`.*/
+       `NESTED_BIO`.*/
     LINPIPE_STRING_VIEW span_encoding() const { return LINPIPE_STRING_VIEW($self->span_encoding().name()); }
   }
 
