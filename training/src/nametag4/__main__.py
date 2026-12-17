@@ -13,9 +13,7 @@ import os
 
 import linpipe
 import minnt
-import seqeval.metrics
 import tokenizers
-import torch
 import transformers
 
 from .dataset import CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset
@@ -26,15 +24,10 @@ from .make_corpora import corpora
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
 
-    print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()},"
-          f" torch version {torch.__version__} and minnt version {minnt.__version__}")
-    print(f"Using transformers {transformers.__version__}, tokenizers {tokenizers.__version__}"
-          f" and seqeval {importlib.metadata.version(seqeval.__name__)}")
+    print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()}")
     print(f"Args loaded: {args}")
 
-    # Load the tokenizer: from the checkpoint if given, otherwise from the HF hub.
     tokenizer = NameTag4Dataset.load_tokenizer(args.hf_plm, load_dirname=args.load_checkpoint)
-    # A `tokenizers.Tokenizer` does not know the model's max length; take it from the transformers tokenizer.
     max_length = transformers.AutoTokenizer.from_pretrained(args.hf_plm).model_max_length
 
     # TODO: Read args.train, args.dev and args.test into list[linpipe.Corpus].
