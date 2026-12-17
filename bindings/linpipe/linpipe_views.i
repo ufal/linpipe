@@ -229,11 +229,15 @@ class LabeledTokensView : public View {
 
      The supported span encodings are `NONE` (the labels do not encode spans),
      `IOB` (the IOB1 scheme, where a span starts with `I-` unless it directly
-     follows a span of the same label, then with `B-`), and `BIO` (the IOB2
-     scheme, where every span starts with `B-`).
+     follows a span of the same label, then with `B-`), `BIO` (the IOB2
+     scheme, where every span starts with `B-`), and `nested_BIO` (nested
+     spans, where every label is a `|`-separated list of BIO labels ordered
+     from the outermost span to the innermost one, e.g., `B-ORG|B-LOC`, with
+     `O` for tokens outside any span).
 
      Returns:
-       the span encoding of the labels, one of `NONE`, `IOB`, and `BIO`.*/
+       the span encoding of the labels, one of `NONE`, `IOB`, `BIO`, and
+       `nested_BIO`.*/
     LINPIPE_STRING_VIEW span_encoding() const { return LINPIPE_STRING_VIEW($self->span_encoding().name()); }
   }
 

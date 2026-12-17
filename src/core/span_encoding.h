@@ -21,6 +21,7 @@ class SpanEncoding {
     NONE,  // the labels do not encode spans
     IOB,   // the IOB1 scheme, a span starts with I- unless it directly follows a span of the same label, then with B-
     BIO,   // the IOB2 scheme, every span starts with B-
+    NESTED_BIO,  // nested spans, every label is a "|"-separated list of BIO labels, from the outermost span to the innermost
   };
 
   constexpr SpanEncoding(Value value) : value_(value) {}
