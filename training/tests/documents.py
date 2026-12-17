@@ -14,11 +14,15 @@ import linpipe
 
 
 def make_document(tokens: list[str], tags: list[str] | None = None, spans: Sequence[tuple[int, int, str]] = (),
-                  prefix: str = "") -> linpipe.Document:
+                  prefix: str = "", *, ner: list[str] | None = None, ner_encoding: str = "BIO",
+                  tagset: str = "conll") -> linpipe.Document:
     """Create a document with the given tokens, their tags, and labeled spans `(start, end, label)`.
 
     The layers are named `text`, `words`, `tags`, `entities`, and `entity_types`,
-    with the latter three prefixed by `prefix`.
+    with the latter three prefixed by `prefix`. When `ner` labels are given, a
+    `ner` layer (also prefixed) of labeled tokens with the `ner_encoding` span
+    encoding is added, as read from a CoNLL-like file. The `entity_types` and
+    `ner` layers use the given `tagset`.
     """
     document = linpipe.Document()
     text = linpipe.PlainTextLayer("text")
@@ -36,13 +40,19 @@ def make_document(tokens: list[str], tags: list[str] | None = None, spans: Seque
             tags_layer.add_label(tag)
         document.add_layer(tags_layer)
 
+    if ner is not None:
+        ner_layer = linpipe.LabeledTokensLayer(prefix + "ner", words.create_view("tokens"), tagset, ner_encoding)
+        for label in ner:
+            ner_layer.add_label(label)
+        document.add_layer(ner_layer)
+
     spans = sorted(spans, key=lambda span: (span[0], -span[1]))
     entities = linpipe.TokenSpansLayer(prefix + "entities", words.create_view("tokens"))
     for start, end, _ in spans:
         entities.add_span(linpipe.Range(start, end))
     entities = document.add_layer(entities)
 
-    entity_types = linpipe.LabeledTokenSpansLayer(prefix + "entity_types", entities.create_view("token_spans"), "conll")
+    entity_types = linpipe.LabeledTokenSpansLayer(prefix + "entity_types", entities.create_view("token_spans"), tagset)
     for _, _, label in spans:
         entity_types.add_label(label)
     document.add_layer(entity_types)
