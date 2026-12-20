@@ -18,7 +18,7 @@ import transformers
 
 from .dataset import CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset
 from .options import parse_args
-from .make_corpora import corpora
+from .make_corpora import make_corpora
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -33,18 +33,24 @@ def main(argv: list[str] | None = None) -> None:
     # TODO: Read args.train, args.dev and args.test into list[linpipe.Corpus].
     # Until the linpipe pipeline can be called to read input files into
     # list[linpipe.Corpus], these are dummies:
-    train_corpora = corpora
-    dev_corpora = corpora
+    train_corpora = make_corpora()
+    dev_corpora = make_corpora()
+    test_corpora = make_corpora()
 
     # Make datasets; dev reuses the training mappings and never extends them.
     train = NameTag4Dataset(train_corpora, tokenizer, max_length=max_length)
     dev = NameTag4Dataset(dev_corpora, tokenizer, mappings=train.mappings, max_length=max_length)
+    test = NameTag4Dataset(test_corpora, tokenizer, mappings=train.mappings, max_length=max_length)
 
     # Make the sampler and loaders.
     sampler = CorporaSampler(train.corpus_sizes, args.sampling, temperature=args.temperature, seed=args.seed,
                              num_samples=args.steps_per_epoch * args.batch_size if args.steps_per_epoch else None)
     train_loader = NameTag4TransformedDataset(train).dataloader(batch_size=args.batch_size, sampler=sampler)
     dev_loader = NameTag4TransformedDataset(dev).dataloader(batch_size=args.batch_size)
+    test_loader = NameTag4TransformedDataset(test).dataloader(batch_size=args.batch_size)
+
+    # TODO: make NameTag4Model
+    # TODO: predict with NameTag4Model
 
     # Save what prediction needs to reproduce the inputs: the mappings and the tokenizer.
     model_dir = os.path.join(args.logdir, "model")
