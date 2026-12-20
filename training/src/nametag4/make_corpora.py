@@ -49,23 +49,24 @@ def make_corpus(*documents: linpipe.Document) -> linpipe.Corpus:
     return corpus
 
 
-corpora: list[linpipe.Corpus] = [
-    # Corpus 1: two documents.
-    make_corpus(
-        make_document(
-            "John Smith sleeps in New York .".split(),
-            ["B-PER", "I-PER", "O", "O", "B-LOC", "I-LOC", "O"],
+def make_corpora():
+    return [
+        # Corpus 1: two documents.
+        make_corpus(
+            make_document(
+                "John Smith sleeps in New York .".split(),
+                ["B-PER", "I-PER", "O", "O", "B-LOC", "I-LOC", "O"],
+            ),
+            make_document(
+                "Prague is big .".split(),
+                ["B-PER", "I-PER", "O", "O"],
+            ),
         ),
-        make_document(
-            "Prague is big .".split(),
-            ["B-PER", "I-PER", "O", "O"],
+        # Corpus 2: one document.
+        make_corpus(
+            make_document(
+                "Mary works for Google in London .".split(),
+                ["B-PER", "O", "O", "B-ORG", "O", "B-LOC", "O"],
+            ),
         ),
-    ),
-    # Corpus 2: one document.
-    make_corpus(
-        make_document(
-            "Mary works for Google in London .".split(),
-            ["B-PER", "O", "O", "B-ORG", "O", "B-LOC", "O"],
-        ),
-    ),
-]
+    ]
