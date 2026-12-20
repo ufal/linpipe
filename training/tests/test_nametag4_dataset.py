@@ -17,13 +17,15 @@ import unittest
 from collections.abc import Sequence
 
 import linpipe
+import minnt
 import tokenizers
 import torch
 from tokenizers import decoders, models, pre_tokenizers, processors, trainers
 
 from linpipe.training.nametag4.dataset import (
     IGNORE, PAD, UNKNOWN, CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset,
-    decode_nested_bio, encode_nested_bio)
+    NestedSpanF1, decode_nested_bio, encode_nested_bio)
+from linpipe.training.evaluation import Evaluation, SpanF1
 
 from documents import make_corpus, make_document
 
@@ -211,6 +213,116 @@ class TestNameTag4Dataset(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             dataset.save_tokenizer(directory)
             self.assertEqual(NameTag4Dataset.load_tokenizer("unused", directory).to_str(), dataset.tokenizer.to_str())
+
+
+class TestWritingSpans(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tokenizer = make_wordpiece_tokenizer()
+
+    def dataset(self, max_length: int = 512) -> NameTag4Dataset:
+        """Three documents: a long one with nested entities, split into several items with
+        entities crossing item boundaries when `max_length` is small; one without words; and a short one."""
+        words = " ".join(TEXTS * 3).split()
+        ner = ["B-ORG", "I-ORG|B-LOC", "I-ORG"] + ["I-ORG"] * (len(words) - 4) + ["O"]
+        corpus = make_corpus(make_document(words, ner=ner, ner_encoding="NESTED_BIO"), make_document([], ner=[]),
+                             make_document(["Prague"], ner=["B-LOC"]))
+        with contextlib.redirect_stderr(io.StringIO()):
+            return NameTag4Dataset([corpus], self.tokenizer, max_length=max_length)
+
+    def test_gold_predictions_evaluate_perfectly(self) -> None:
+        dataset = self.dataset(max_length=16)
+        self.assertGreater((dataset.windows[:, 1] == 0).sum(), 1)  # the first document is split into several items
+        dataset.write_predictions(dataset[i][1] for i in range(len(dataset)))
+        corpus = dataset.corpora[0]
+        self.assertTrue(all(any(layer.name() == "nametag4_entity_types" for layer in document.layers())
+                            for document in corpus.documents()))  # including the document without words
+
+        predicted = corpus.documents()[0].create_view("layer_name=nametag4_entity_types")
+        spans = [(predicted.token_spans_view().span(i).start(), predicted.token_spans_view().span(i).end(),
+                  predicted.label(i)) for i in range(predicted.num_spans())]
+        num_words = corpus.documents()[0].create_view("tokens").num_tokens()
+        self.assertEqual(spans, [(0, num_words - 1, "ORG"), (1, 2, "LOC")])
+
+        gold_selectors = dataset.prepare_gold_spans()
+        self.assertEqual(gold_selectors, "layer_name=gold_entity_types")
+        evaluation = Evaluation([SpanF1(gold_selectors=gold_selectors,
+                                        system_selectors="layer_name=nametag4_entity_types")])
+        self.assertEqual(set(evaluation.evaluate(corpus, corpus).values()), {1.0})
+
+    def test_gold_spans_are_used_directly(self) -> None:
+        document = make_document("Bank of China .".split(), spans=[(0, 3, "ORG"), (2, 3, "LOC")])
+        with contextlib.redirect_stderr(io.StringIO()):
+            dataset = NameTag4Dataset([make_corpus(document)], self.tokenizer, labels_selectors="labeled_token_spans")
+        layers = [layer.name() for layer in document.layers()]
+        self.assertEqual(dataset.prepare_gold_spans(), "labeled_token_spans")
+        self.assertEqual([layer.name() for layer in document.layers()], layers)
+
+        dataset.write_predictions([dataset[0][1]])
+        evaluation = Evaluation([SpanF1(gold_selectors="labeled_token_spans",
+                                        system_selectors="layer_name=nametag4_entity_types")])
+        self.assertEqual(set(evaluation.evaluate(dataset.corpora[0], dataset.corpora[0]).values()), {1.0})
+
+    def test_gold_spans_errors(self) -> None:
+        corpus = make_corpus(make_document("a b".split(), tags=["X", "Y"], ner=["B-PER", "O"]))
+        with contextlib.redirect_stderr(io.StringIO()):
+            unlabeled = NameTag4Dataset([corpus], self.tokenizer, labels_selectors=None)
+            tags = NameTag4Dataset([corpus], self.tokenizer, labels_selectors="layer_name=tags")
+            labeled = NameTag4Dataset([corpus], self.tokenizer)
+        with self.assertRaisesRegex(ValueError, "created without labels"):
+            unlabeled.prepare_gold_spans()
+        with self.assertRaisesRegex(ValueError, "do not describe spans"):
+            tags.prepare_gold_spans()
+        with self.assertRaisesRegex(ValueError, "must not be empty"):
+            labeled.prepare_gold_spans(prefix="")
+        labeled.prepare_gold_spans()
+        with self.assertRaisesRegex(ValueError, "replace=True"):
+            labeled.prepare_gold_spans()
+        self.assertEqual(labeled.prepare_gold_spans(replace=True), "layer_name=gold_entity_types")
+
+    def test_replace_and_errors(self) -> None:
+        dataset = self.dataset()
+        predictions = [dataset[i][1] for i in range(len(dataset))]
+        dataset.write_predictions(predictions)
+        with self.assertRaisesRegex(ValueError, "replace=True"):
+            dataset.write_predictions(predictions)
+        dataset.write_predictions([[0] * len(prediction) for prediction in predictions], replace=True)
+        self.assertEqual(dataset.corpora[0].documents()[0].create_view("layer_name=nametag4_entities").num_spans(), 0)
+        layer_names = [[layer.name() for layer in document.layers()] for document in dataset.corpora[0].documents()]
+        dataset.write_predictions(predictions, replace=True)
+        # Replacing adds no layers, e.g., no nametag4_entities_2 by LinPipe's renaming of duplicate names.
+        self.assertEqual([[layer.name() for layer in document.layers()] for document in dataset.corpora[0].documents()],
+                         layer_names)
+
+        with self.assertRaisesRegex(ValueError, "Got only"):
+            dataset.write_predictions(predictions[:-1], replace=True)
+        with self.assertRaisesRegex(ValueError, "more predictions"):
+            dataset.write_predictions(predictions + predictions[:1], replace=True)
+        with self.assertRaisesRegex(ValueError, "labels for"):
+            dataset.write_predictions([prediction[:-1] for prediction in predictions], replace=True)
+        with self.assertRaisesRegex(ValueError, "must not be empty"):
+            dataset.write_predictions(predictions, prefix="")
+
+
+class TestNestedSpanF1(unittest.TestCase):
+    def test_counts(self) -> None:
+        mappings = NameTag4Mappings(minnt.Vocabulary(["O", "B-PER", "I-PER", "B-LOC", "I-PER|B-LOC"]))
+        gold = torch.tensor([[1, 2, 0, UNKNOWN, 3], [1, 4, 0, IGNORE, IGNORE]])
+        system = torch.tensor([[1, 2, 0, 3, 3], [1, 2, 0, 0, 3]])  # the padded prediction 3 is ignored
+
+        metric = NestedSpanF1(mappings)
+        metric.update(system, gold)
+        # Gold: PER(0,2), LOC(4,5); PER(0,2), LOC(1,2). System: PER(0,2), LOC(3,4), LOC(4,5); PER(0,2).
+        self.assertAlmostEqual(metric.compute().item(), 2 * 3 / (4 + 4))
+
+        logits = torch.nn.functional.one_hot(system, len(mappings.labels)).float()
+        self.assertAlmostEqual(metric.reset().update(logits, gold).compute().item(), 2 * 3 / (4 + 4))
+        self.assertEqual(metric.reset().compute().item(), 0.0)
+
+    def test_duplicates_are_a_multiset(self) -> None:
+        mappings = NameTag4Mappings(minnt.Vocabulary(["O", "B-PER", "B-PER|B-PER"]))
+        metric = NestedSpanF1(mappings).update(torch.tensor([[2]]), torch.tensor([[1]]))
+        self.assertAlmostEqual(metric.compute().item(), 2 * 1 / (1 + 2))
 
 
 class TestNestedBio(unittest.TestCase):

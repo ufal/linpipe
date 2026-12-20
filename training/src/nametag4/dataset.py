@@ -94,7 +94,8 @@ import math
 import os
 import sys
 import unicodedata
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from typing import Self
 
 import linpipe
 import minnt
@@ -517,6 +518,107 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         """Save the tokenizer as used by the dataset to `TOKENIZER_FILENAME` in the given directory."""
         self._tokenizer.save(os.path.join(dirname, TOKENIZER_FILENAME))
 
+    # Writing predictions and gold spans into the documents
+
+    def write_predictions(self, predictions: Iterable[Sequence[int] | np.ndarray | torch.Tensor], *,
+                          prefix: str = "nametag4_", replace: bool = False) -> None:
+        """Write the predicted labels into all documents as spans.
+
+        The predictions are the label ids of the words of the items, in the order of the
+        items, e.g., `NameTag4Model.predict(loader, data_with_labels=True)` with a loader
+        without a sampler. A prediction may be longer than its item (e.g., padded); the
+        extra values are ignored. The predictions of all items of a document are decoded
+        together by `decode_nested_bio`, so entities may continue across items, and the
+        spans are added as the `{prefix}entities` (a `TokenSpansLayer`) and
+        `{prefix}entity_types` (a `LabeledTokenSpansLayer` with the tagset of the corpus)
+        layers on the tokens of the item words.
+
+        Args:
+          predictions: the label ids of the words of the items.
+          prefix: the prefix of the names of the added layers; must not be empty.
+          replace: whether to replace existing layers of the same names, e.g., when
+            predicting repeatedly; otherwise, they cause an error.
+
+        Raises:
+          ValueError: if the prefix is empty, if there are too few or too many predictions,
+            if a prediction is too short, or if the layers exist and `replace` is false.
+        """
+        if not prefix:
+            raise ValueError("The prefix of the prediction layers must not be empty, to keep them apart from gold")
+        predictions, window = iter(predictions), 0
+        for corpus_index, corpus in enumerate(self._corpora):
+            documents = corpus.documents()
+            for document_index in range(len(documents)):
+                document = documents[document_index]
+                tokens_view, _ = self._views(document)
+                label_ids = []
+                while window < len(self._windows) and self._windows[window, 0] == corpus_index \
+                        and self._windows[window, 1] == document_index:
+                    length = int(self._windows[window, 3] - self._windows[window, 2])
+                    prediction = next(predictions, None)
+                    if prediction is None:
+                        raise ValueError(f"Got only {window} predictions for {len(self._windows)} items")
+                    prediction = prediction.tolist() if hasattr(prediction, "tolist") else list(prediction)
+                    if len(prediction) < length:
+                        raise ValueError(f"The prediction of item {window} has {len(prediction)} labels"
+                                         f" for {length} words")
+                    label_ids.extend(prediction[:length])
+                    window += 1
+                if len(label_ids) != tokens_view.num_tokens():
+                    raise ValueError(f"Predicted {len(label_ids)} labels for {tokens_view.num_tokens()} words")
+                spans, _ = decode_nested_bio([self._mappings.decode_label(label_id) for label_id in label_ids])
+                tagset = self._corpus_tagsets[corpus_index]
+                self._add_spans_layers(document, tokens_view, spans, prefix, tagset, replace)
+        if next(predictions, None) is not None:
+            raise ValueError(f"Got more predictions than the {len(self._windows)} items")
+
+    def prepare_gold_spans(self, *, prefix: str = "gold_", replace: bool = False) -> str:
+        """Make the gold labels available as labeled token spans, returning their selectors for `SpanF1`.
+
+        LinPipe span metrics compare labeled token spans layers. Therefore:
+
+        - When the gold labels are span-encoded labeled tokens (e.g., read from CoNLL-like
+          files; always the case with the default `labels_selectors`), they are decoded
+          exactly as read (including labels unknown to the mappings) into the
+          `{prefix}entities` and `{prefix}entity_types` layers of every document, on the same
+          tokens as `write_predictions`, and `layer_name={prefix}entity_types` is returned.
+        - When the gold labels are labeled token spans (selected by explicit `labels_selectors`),
+          nothing is written, and the `labels_selectors` are returned, so that the evaluation
+          uses the original spans.
+
+        Intended for dev and test data being evaluated, e.g.:
+        `SpanF1(gold_selectors=dev.prepare_gold_spans(), system_selectors="layer_name=nametag4_entity_types")`.
+
+        Args:
+          prefix: the prefix of the names of the added layers; must not be empty.
+          replace: whether to replace existing layers of the same names; otherwise, they cause an error.
+
+        Returns:
+          the selectors of the gold labeled token spans.
+
+        Raises:
+          ValueError: if the dataset was created without labels, if the labels are not
+            span-encoded, if some documents have labeled tokens and others labeled token
+            spans, if the prefix is empty, or if the layers exist and `replace` is false.
+        """
+        if self._labels_selectors is None:
+            raise ValueError("The dataset was created without labels (labels_selectors=None), so it has no gold spans")
+        if not prefix:
+            raise ValueError("The prefix of the gold layers must not be empty, to keep them apart from other layers")
+        documents = [(corpus_index, document, *self._views(document))
+                     for corpus_index, corpus in enumerate(self._corpora) for document in corpus.documents()]
+        spans_views = [isinstance(labels_view, linpipe.LabeledTokenSpansView) for *_, labels_view in documents]
+        if any(spans_views):
+            if not all(spans_views):
+                raise ValueError("Some documents have gold labeled tokens and others gold labeled token spans")
+            return self._labels_selectors
+
+        for corpus_index, document, tokens_view, labels_view in documents:
+            spans, _ = self._gold_spans(labels_view, tokens_view.num_tokens())
+            tagset = self._corpus_tagsets[corpus_index]
+            self._add_spans_layers(document, tokens_view, spans, prefix, tagset, replace)
+        return f"layer_name={prefix}entity_types"
+
     # Dataset interface
 
     def __len__(self) -> int:
@@ -639,14 +741,8 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         if isinstance(labels_view, linpipe.LabeledTokensView) and labels_view.span_encoding() == "NONE":
             labels = [labels_view.label(i) for i in range(num_words)]
         else:
-            if isinstance(labels_view, linpipe.LabeledTokensView):
-                spans, repaired = decode_nested_bio([labels_view.label(i) for i in range(num_words)])
-                self._repaired_labels += repaired
-            else:
-                token_spans = labels_view.token_spans_view()
-                spans = [(span.start(), span.end(), labels_view.label(i))
-                         for i, span in enumerate(map(token_spans.span, range(token_spans.num_spans())))
-                         if span.start() < span.end()]
+            spans, repaired = self._gold_spans(labels_view, num_words)
+            self._repaired_labels += repaired
             labels = encode_nested_bio(spans, num_words)
             # Crossing spans of the same type are decoded as nested ones; count the spans changed this way.
             decoded, _ = decode_nested_bio(labels)
@@ -659,6 +755,54 @@ class NameTag4Dataset(torch.utils.data.Dataset):
                 self._unknown_labels += 1
             label_ids[i] = UNKNOWN if label_id is None else label_id
         return label_ids
+
+    @staticmethod
+    def _gold_spans(labels_view: linpipe.View, num_words: int) -> tuple[list[tuple[int, int, str]], int]:
+        """Return the gold spans of span-encoded labeled tokens or of labeled token spans.
+
+        Returns:
+          the non-empty spans sorted as LinPipe keeps them, and the number of repaired labels.
+
+        Raises:
+          ValueError: for labeled tokens without a span encoding, which do not describe spans.
+        """
+        if isinstance(labels_view, linpipe.LabeledTokensView):
+            if labels_view.span_encoding() == "NONE":
+                raise ValueError("Labeled tokens without a span encoding do not describe spans")
+            return decode_nested_bio([labels_view.label(i) for i in range(num_words)])
+        token_spans = labels_view.token_spans_view()
+        return [(span.start(), span.end(), labels_view.label(i))
+                for i, span in enumerate(map(token_spans.span, range(token_spans.num_spans())))
+                if span.start() < span.end()], 0
+
+    @staticmethod
+    def _add_spans_layers(document: linpipe.Document, tokens_view: linpipe.TokensView,
+                          spans: Sequence[tuple[int, int, str]], prefix: str, tagset: str, replace: bool) -> None:
+        """Add the spans as the `{prefix}entities` and `{prefix}entity_types` layers of the document.
+
+        With `replace`, existing layers of these names are removed first; otherwise, they
+        cause an error. LinPipe itself gives a layer whose name already exists a numeric
+        suffix (e.g., `nametag4_entities_2`), so without this check, repeated writing would
+        silently add layers under other names, while selectors such as
+        `layer_name=nametag4_entity_types` would keep finding the old ones.
+        """
+        spans_name, labels_name = f"{prefix}entities", f"{prefix}entity_types"
+        existing = [name for name in (labels_name, spans_name)  # the labels layer references the spans layer
+                    if any(layer.name() == name for layer in document.layers())]
+        if existing and not replace:
+            raise ValueError(f"The document already has the layer '{existing[0]}'; pass replace=True to replace it,"
+                             " or a different prefix to keep both")
+        for name in existing:
+            document.del_layer(f"name={name}")  # layer selectors; the `layer_` prefix is only for create_view
+
+        spans_layer = linpipe.TokenSpansLayer(spans_name, tokens_view)
+        for start, end, _ in spans:
+            spans_layer.add_span(linpipe.Range(start, end))
+        spans_layer = document.add_layer(spans_layer)
+        labels_layer = linpipe.LabeledTokenSpansLayer(labels_name, spans_layer.create_view("token_spans"), tagset)
+        for _, _, label in spans:
+            labels_layer.add_label(label)
+        document.add_layer(labels_layer)
 
     def _subword_counts(self, documents: list[list[str]]) -> list[np.ndarray]:
         """Return the number of subwords of every word, as used by `encode`."""
@@ -782,3 +926,46 @@ class CorporaSampler(torch.utils.data.Sampler[int]):
                 count -= take
         indices = torch.cat(indices) if indices else torch.zeros(0, dtype=torch.int64)
         yield from indices[torch.randperm(len(indices), generator=self.generator)].tolist()
+
+
+class NestedSpanF1(torch.nn.Module):
+    """A `minnt` metric: the micro F1 score of labeled spans decoded from the label ids of the words.
+
+    It generalizes the span F1 of seqeval (and conlleval) to nested entities: the gold and
+    predicted labels of every item are decoded by `decode_nested_bio` (so for flat BIO, an
+    `I-` without a running entity starts a new one, as in seqeval's default mode), and the
+    multisets of the `(start, end, type)` spans are compared, as by LinPipe's `SpanF1`.
+
+    The words of an item are those whose gold label is not `IGNORE`. `UNKNOWN` gold labels
+    are decoded as `OUTSIDE`. Compared to evaluating the documents by LinPipe's `SpanF1`
+    (see `NameTag4Dataset.write_predictions`), the score is therefore approximate: entities
+    crossing item boundaries are split, and gold entities with labels unknown to the
+    mappings are missing. Use it for monitoring and choosing the best epoch.
+    """
+    def __init__(self, mappings: NameTag4Mappings) -> None:
+        """Create the metric for the label ids of the given mappings."""
+        super().__init__()
+        self._labels = [mappings.decode_label(label_id) for label_id in range(len(mappings.labels))]
+        self.reset()
+
+    def reset(self) -> Self:
+        self._correct, self._gold, self._system = 0, 0, 0
+        return self
+
+    def update(self, y: torch.Tensor, y_true: torch.Tensor) -> Self:
+        """Update the counts with predictions (`[batch, words, labels]` logits or `[batch, words]` ids) and gold ids."""
+        predictions = (y.argmax(dim=-1) if y.dim() == y_true.dim() + 1 else y).tolist()
+        for predicted, gold in zip(predictions, y_true.tolist()):
+            num_words = sum(label != IGNORE for label in gold)
+            gold_spans = collections.Counter(decode_nested_bio(
+                [self._labels[label] if label >= 0 else OUTSIDE for label in gold[:num_words]])[0])
+            system_spans = collections.Counter(decode_nested_bio(
+                [self._labels[label] for label in predicted[:num_words]])[0])
+            self._correct += (gold_spans & system_spans).total()
+            self._gold += gold_spans.total()
+            self._system += system_spans.total()
+        return self
+
+    def compute(self) -> torch.Tensor:
+        total = self._gold + self._system
+        return torch.tensor(2 * self._correct / total if total else 0.0)
