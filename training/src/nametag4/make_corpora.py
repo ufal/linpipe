@@ -59,7 +59,7 @@ def make_corpora():
             ),
             make_document(
                 "Prague is big .".split(),
-                ["B-PER", "I-PER", "O", "O"],
+                ["B-LOC", "O", "O", "O"],
             ),
         ),
         # Corpus 2: one document.
