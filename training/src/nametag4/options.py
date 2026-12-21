@@ -76,7 +76,7 @@ def tagset_or_none(value: str) -> str | None:
 def create_parser() -> argparse.ArgumentParser:
     """Create the argument parser with the NameTag 3 options and `--config`."""
     parser = argparse.ArgumentParser(prog="python -m linpipe.training.nametag4")
-    parser.add_argument("--batch_size", default=64, type=int, help="Batch size.")
+    parser.add_argument("--batch_size", default=8, type=int, help="Batch size.")
     parser.add_argument("--config", default=None, type=str,
                         help="TOML config with option values and datasets; explicitly given command-line arguments override it.")
     parser.add_argument("--corpus", default=None, type=str,
