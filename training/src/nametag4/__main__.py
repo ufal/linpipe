@@ -8,13 +8,10 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """Entry point for `python -m linpipe.training.nametag4`."""
 
-import importlib.metadata
 import os
-from collections.abc import Callable, Iterable
 
 import linpipe
 import minnt
-import tokenizers
 import torch
 import transformers
 
@@ -26,23 +23,7 @@ from .make_corpora import make_corpora
 
 MAPPINGS_FILENAME = "mappings.json"
 WEIGHTS_FILENAME = "weights.pt"
-
-
-def oracle_predictions(dataset: NameTag4Dataset) -> list[list[int]]:
-    """The gold label ids of every item, as a baseline that should evaluate perfectly.
-
-    Labels unknown to the mappings (`UNKNOWN`) cannot be predicted, so they become the label 0,
-    i.e., `O`; on data with such labels, the oracle therefore scores below 100%.
-    """
-    return [dataset[i][1].clip(min=0).tolist() for i in range(len(dataset))]
-
-
-def all_outside_predictions(dataset: NameTag4Dataset) -> list[list[int]]:
-    """The label 0, i.e., `O`, for every word, as a baseline predicting no entities."""
-    return [[0] * len(dataset[i][0]) for i in range(len(dataset))]
-
-
-BASELINES = {"oracle": oracle_predictions, "all_outside": all_outside_predictions}
+PREDICTIONS_PREFIX = "nametag4_"
 
 
 def corpus_loaders(dataset: NameTag4Dataset, batch_size: int) -> dict[str, torch.utils.data.DataLoader]:
@@ -58,21 +39,16 @@ def corpus_loaders(dataset: NameTag4Dataset, batch_size: int) -> dict[str, torch
     return loaders
 
 
-def evaluate_predictors(dataset: NameTag4Dataset, split: str,
-                        predictors: dict[str, Callable[[NameTag4Dataset], Iterable]]) -> None:
-    """Write the predictions of every predictor into the documents and evaluate every corpus by SpanF1.
-
-    The predictions of every predictor are written as the `{name}_entities` and
-    `{name}_entity_types` layers, so all of them are kept side by side.
-    """
-    gold_selectors = dataset.prepare_gold_spans()
-    for name, predictor in predictors.items():
-        dataset.write_predictions(predictor(dataset), prefix=f"{name}_")
-        evaluation = Evaluation([SpanF1(gold_selectors=gold_selectors,
-                                        system_selectors=f"layer_name={name}_entity_types")])
+def predict(model: NameTag4Model, dataset: NameTag4Dataset, split: str, batch_size: int, evaluate: bool) -> None:
+    """Write the predictions of the model into the documents, and optionally evaluate every corpus by SpanF1."""
+    loader = NameTag4TransformedDataset(dataset).dataloader(batch_size=batch_size)
+    dataset.write_predictions(model.predict(loader, data_with_labels=True), prefix=PREDICTIONS_PREFIX)
+    if evaluate:
+        evaluation = Evaluation([SpanF1(gold_selectors=dataset.prepare_gold_spans(),
+                                        system_selectors=f"layer_name={PREDICTIONS_PREFIX}entity_types")])
         for i, corpus in enumerate(dataset.corpora):
-            values = evaluation.evaluate(corpus, corpus, prefix=f"{split}_{i}:{name}:")
-            print(f"{split.capitalize()} corpus {i}, {name}: {Evaluation.to_string(values)}")
+            values = evaluation.evaluate(corpus, corpus, prefix=f"{split}_{i}:")
+            print(f"{split.capitalize()} corpus {i}: {Evaluation.to_string(values)}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -127,17 +103,10 @@ def main(argv: list[str] | None = None) -> None:
                       checkpoint_path=os.path.join(model_dir, WEIGHTS_FILENAME) if args.save_best_checkpoint else None,
                       log_config={key: value for key, value in vars(args).items() if key != "logdir"})
 
-    def nametag4(dataset: NameTag4Dataset) -> Iterable:
-        loader = NameTag4TransformedDataset(dataset).dataloader(batch_size=args.batch_size)
-        return model.predict(loader, data_with_labels=True)
-
-    # Evaluate the model on the dev data exactly by SpanF1. The test data are evaluated, together
-    # with the baselines, only with --evaluate_test; otherwise, only the predictions are written.
-    evaluate_predictors(dev, "dev", {"nametag4": nametag4})
-    if args.evaluate_test:
-        evaluate_predictors(test, "test", {"nametag4": nametag4, **BASELINES})
-    else:
-        test.write_predictions(nametag4(test), prefix="nametag4_")
+    # Predict the dev and test data, evaluating them exactly by SpanF1: the dev data always,
+    # the test data only with --evaluate_test, as they may have no gold labels.
+    predict(model, dev, "dev", args.batch_size, evaluate=True)
+    predict(model, test, "test", args.batch_size, evaluate=args.evaluate_test)
 
 
 if __name__ == "__main__":
