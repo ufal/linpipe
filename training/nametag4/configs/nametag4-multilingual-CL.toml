@@ -37,10 +37,10 @@ tagset = "uner"
 corpus = "maghrebi_arabic_french-UNER_Maghrebi_Arabic_French-Arabizi-uner"
 tagset = "uner"
 [[datasets]]
-corpus = "norwegian_bokmaal-UNER_Norwegian-NDT-uner"
+corpus = "norwegian_bokmaal-UNER_Norwegian_Bokmaal-NDT-uner"
 tagset = "uner"
 [[datasets]]
-corpus = "norwegian_nynorsk-UNER_Norwegian-NDT-uner"
+corpus = "norwegian_nynorsk-UNER_Norwegian_Nynorsk-NDT-uner"
 tagset = "uner"
 [[datasets]]
 corpus = "portuguese-UNER_Portuguese-Bosque-uner"
