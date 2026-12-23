@@ -1,1 +1,4 @@
 data_*
+logs*
+slurm*
+train_*_on_slurm_gpu.sh

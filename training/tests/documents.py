@@ -26,7 +26,7 @@ def make_document(tokens: list[str], tags: list[str] | None = None, spans: Seque
     """
     document = linpipe.Document()
     text = linpipe.PlainTextLayer("text")
-    text.text = " ".join(tokens)
+    text.set_text(" ".join(tokens))
     text = document.add_layer(text)
 
     words = linpipe.TokensLayer("words", text.create_view("plain_text"))

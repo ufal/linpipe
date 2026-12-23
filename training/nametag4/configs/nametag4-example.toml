@@ -1,0 +1,9 @@
+# NameTag 4 example toy model.
+dev = "../../examples/ner.conll"
+epochs = 5
+evaluate_test = true
+learning_rate = 2e-5
+sampling = "concatenate"
+steps_per_epoch = 10
+test = "../../examples/ner.conll"
+train = "../../examples/ner.conll"
