@@ -17,6 +17,7 @@ import transformers
 
 from ..evaluation import Evaluation, SpanF1
 from .dataset import CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset
+from .logdir import create_logdir
 from .model import NameTag4Model
 from .options import parse_args
 from .make_corpora import make_corpora
@@ -57,6 +58,9 @@ def main(argv: list[str] | None = None) -> None:
     print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()}")
     print(f"Args loaded: {args}")
     minnt.startup(args.seed, args.threads)
+
+    # Every run writes into its own new directory inside --logdir, so that runs can run in parallel.
+    args.logdir = create_logdir(args)
 
     tokenizer = NameTag4Dataset.load_tokenizer(args.hf_plm, load_dirname=args.load_checkpoint)
     max_length = transformers.AutoTokenizer.from_pretrained(args.hf_plm).model_max_length
