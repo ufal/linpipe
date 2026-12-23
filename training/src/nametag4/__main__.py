@@ -18,9 +18,9 @@ import transformers
 from ..evaluation import Evaluation, SpanF1
 from .dataset import CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset
 from .logdir import create_logdir
+from . import reader
 from .model import NameTag4Model
 from .options import parse_args
-from .make_corpora import make_corpora
 
 MAPPINGS_FILENAME = "mappings.json"
 WEIGHTS_FILENAME = "weights.pt"
@@ -54,6 +54,8 @@ def predict(model: NameTag4Model, dataset: NameTag4Dataset, split: str, batch_si
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    if not args.train:
+        raise SystemExit("NameTag 4 training needs training data, given by --train or by the datasets of --config")
 
     print(f"NameTag 4 training with LinPipe {linpipe.Version.current().as_string()}")
     print(f"Args loaded: {args}")
@@ -65,30 +67,32 @@ def main(argv: list[str] | None = None) -> None:
     tokenizer = NameTag4Dataset.load_tokenizer(args.hf_plm, load_dirname=args.load_checkpoint)
     max_length = transformers.AutoTokenizer.from_pretrained(args.hf_plm).model_max_length
 
-    # TODO: Read args.train, args.dev and args.test into list[linpipe.Corpus].
-    # Until the linpipe pipeline can be called to read input files into
-    # list[linpipe.Corpus], these are dummies:
-    train_corpora = make_corpora()
-    dev_corpora = make_corpora()
-    test_corpora = make_corpora()
+    # Read the data, one corpus per file. Test data are read with their gold labels only for
+    # --evaluate_test, as they may have none.
+    # TODO: Replace the temporary reader by the LinPipe pipeline once it can read these files.
+    train_corpora = reader.read(args.train, args.tagsets)
+    dev_corpora = reader.read(args.dev, args.tagsets) if args.dev else []
+    test_corpora = reader.read(args.test, args.tagsets, labels=args.evaluate_test) if args.test else []
 
     # A loaded checkpoint brings its mappings; otherwise, the training data create them.
     mappings = None
     if args.load_checkpoint:
         mappings = NameTag4Mappings.load(os.path.join(args.load_checkpoint, MAPPINGS_FILENAME))
 
-    # Make datasets; dev and test reuse the training mappings and never extend them. Test data
-    # are read with their gold labels only for --evaluate_test, as they may have none.
+    # Make datasets; dev and test reuse the training mappings and never extend them.
     train = NameTag4Dataset(train_corpora, tokenizer, mappings=mappings, max_length=max_length)
-    dev = NameTag4Dataset(dev_corpora, tokenizer, mappings=train.mappings, max_length=max_length)
-    test = NameTag4Dataset(test_corpora, tokenizer, mappings=train.mappings, max_length=max_length,
-                           labels_selectors="" if args.evaluate_test else None)
+    dev, test = None, None
+    if dev_corpora:
+        dev = NameTag4Dataset(dev_corpora, tokenizer, mappings=train.mappings, max_length=max_length)
+    if test_corpora:
+        test = NameTag4Dataset(test_corpora, tokenizer, mappings=train.mappings, max_length=max_length,
+                               labels_selectors="" if args.evaluate_test else None)
 
     # Make the sampler and loaders; every dev corpus gets its own loader, to be evaluated separately.
     sampler = CorporaSampler(train.corpus_sizes, args.sampling, temperature=args.temperature, seed=args.seed,
                              num_samples=args.steps_per_epoch * args.batch_size if args.steps_per_epoch else None)
     train_loader = NameTag4TransformedDataset(train).dataloader(batch_size=args.batch_size, sampler=sampler)
-    dev_loaders = corpus_loaders(dev, args.batch_size)
+    dev_loaders = corpus_loaders(dev, args.batch_size) if dev is not None else None
 
     # Save what prediction needs to reproduce the inputs: the mappings and the tokenizer.
     model_dir = os.path.join(args.logdir, "model")
@@ -109,8 +113,10 @@ def main(argv: list[str] | None = None) -> None:
 
     # Predict the dev and test data, evaluating them exactly by SpanF1: the dev data always,
     # the test data only with --evaluate_test, as they may have no gold labels.
-    predict(model, dev, "dev", args.batch_size, evaluate=True)
-    predict(model, test, "test", args.batch_size, evaluate=args.evaluate_test)
+    if dev is not None:
+        predict(model, dev, "dev", args.batch_size, evaluate=True)
+    if test is not None:
+        predict(model, test, "test", args.batch_size, evaluate=args.evaluate_test)
 
 
 if __name__ == "__main__":
