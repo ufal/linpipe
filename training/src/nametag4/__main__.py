@@ -9,6 +9,7 @@
 """Entry point for `python -m linpipe.training.nametag4`."""
 
 import os
+import sys
 
 import linpipe
 import minnt
@@ -53,6 +54,9 @@ def predict(model: NameTag4Model, dataset: NameTag4Dataset, split: str, batch_si
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Flush every line.
+    sys.stdout.reconfigure(line_buffering=True)
+
     args = parse_args(argv)
     if not args.train:
         raise SystemExit("NameTag 4 training needs training data, given by --train or by the datasets of --config")
