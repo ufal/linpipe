@@ -135,7 +135,7 @@ class NameTag4Model(minnt.TrainableModule):
 
     # Training
 
-    def configure_training(self, *, epochs: int, steps_per_epoch: int, learning_rate: float = 1e-4,
+    def configure_training(self, *, epochs: int, steps_per_epoch: int, learning_rate: float = 2e-5,
                            warmup_epochs: int = 1, learning_rate_decay: str = "cosine",
                            logdir: str | None = None, wandb_project: str | None = None,
                            device: torch.device | str = "auto") -> "NameTag4Model":
