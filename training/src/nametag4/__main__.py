@@ -8,6 +8,7 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 """Entry point for `python -m linpipe.training.nametag4`."""
 
+import collections
 import os
 import shutil
 import sys
@@ -30,14 +31,14 @@ PREDICTIONS_PREFIX = "nametag4_"
 
 
 def corpus_loaders(dataset: NameTag4Dataset, batch_size: int) -> dict[str, torch.utils.data.DataLoader]:
-    """Return a loader for every corpus of the dataset, so that the corpora can be evaluated separately.
+    """Return a loader for every corpus of the dataset by its name, so that the corpora can be evaluated separately.
 
     The items of a corpus are consecutive in the dataset, so every loader goes over its range of items.
     """
     transformed, loaders, start = NameTag4TransformedDataset(dataset), {}, 0
-    for i, size in enumerate(dataset.corpus_sizes):
+    for name, size in zip(dataset.corpus_names, dataset.corpus_sizes):
         if size:
-            loaders[str(i)] = transformed.dataloader(batch_size=batch_size, sampler=range(start, start + size))
+            loaders[name] = transformed.dataloader(batch_size=batch_size, sampler=range(start, start + size))
         start += size
     return loaders
 
@@ -47,6 +48,7 @@ def predict(model: NameTag4Model, dataset: NameTag4Dataset, split: str, batch_si
 
     Every corpus is evaluated by SpanF1 and, when its gold labels are flat (BIO or IOB), also by
     ConllevalSpanF1, which refuses nested entities; the latter needs Perl, without which it is skipped.
+    Then the macro average of every metric over the corpora evaluated by it is printed.
     """
     loader = NameTag4TransformedDataset(dataset).dataloader(batch_size=batch_size)
     dataset.write_predictions(model.predict(loader, data_with_labels=True), prefix=PREDICTIONS_PREFIX)
@@ -57,11 +59,21 @@ def predict(model: NameTag4Model, dataset: NameTag4Dataset, split: str, batch_si
         perl = shutil.which("perl") is not None
         if not perl:
             print(f"Warning: Perl not found, so the {split} corpora are not evaluated by conlleval", file=sys.stderr)
-        for i, corpus in enumerate(dataset.corpora):
-            values = span_f1.evaluate(corpus, corpus, prefix=f"{split}_{i}:")
+        scores = collections.defaultdict(list)
+        for i, (name, corpus) in enumerate(zip(dataset.corpus_names, dataset.corpora)):
+            prefix = f"{split}_{name}:"
+            values = span_f1.evaluate(corpus, corpus, prefix=prefix)
             if perl and dataset.gold_span_encodings(i) <= {"BIO", "IOB"}:
-                values |= conlleval.evaluate(corpus, corpus, prefix=f"{split}_{i}:")
-            print(f"{split.capitalize()} corpus {i}: {Evaluation.to_string(values)}")
+                values |= conlleval.evaluate(corpus, corpus, prefix=prefix)
+            print(f"{split.capitalize()} corpus {name}: {Evaluation.to_string(values)}")
+            for key, value in values.items():
+                scores[key.removeprefix(prefix)].append(value)
+
+        macro = {f"{split}:macro_{metric}": sum(values) / len(values) for metric, values in scores.items()}
+        partial = [f"{metric} over {len(values)} of {len(dataset.corpora)} corpora"
+                   for metric, values in scores.items() if len(values) < len(dataset.corpora)]
+        print(f"{split.capitalize()} macro average: {Evaluation.to_string(macro)}"
+              + (f" ({', '.join(partial)})" if partial else ""))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -94,13 +106,14 @@ def main(argv: list[str] | None = None) -> None:
     if args.load_checkpoint:
         mappings = NameTag4Mappings.load(os.path.join(args.load_checkpoint, MAPPINGS_FILENAME))
 
-    # Make datasets; dev and test reuse the training mappings and never extend them.
-    train = NameTag4Dataset(train_corpora, tokenizer, mappings=mappings, max_length=max_length)
+    # Make datasets, naming the corpora by --corpus; dev and test reuse the training mappings and never extend them.
+    names = args.corpus.split(",") if args.corpus else None
+    train = NameTag4Dataset(train_corpora, tokenizer, mappings=mappings, names=names, max_length=max_length)
     dev, test = None, None
     if dev_corpora:
-        dev = NameTag4Dataset(dev_corpora, tokenizer, mappings=train.mappings, max_length=max_length)
+        dev = NameTag4Dataset(dev_corpora, tokenizer, mappings=train.mappings, names=names, max_length=max_length)
     if test_corpora:
-        test = NameTag4Dataset(test_corpora, tokenizer, mappings=train.mappings, max_length=max_length,
+        test = NameTag4Dataset(test_corpora, tokenizer, mappings=train.mappings, names=names, max_length=max_length,
                                labels_selectors="" if args.evaluate_test else None)
 
     # Make the sampler and loaders; every dev corpus gets its own loader, to be evaluated separately.

@@ -153,6 +153,20 @@ class TestNameTag4Dataset(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown tagset"):
             self.dataset([make_corpus(make_document(["Mary"], ner=["B-PER"], tagset="other"))], mappings=mappings)
 
+    def test_corpus_names(self) -> None:
+        corpora = [make_corpus(make_document(["Mary"], ner=["B-PER"])) for _ in range(4)]
+        self.assertEqual(self.dataset(corpora).corpus_names, ["1", "2", "3", "4"])
+        self.assertEqual(self.dataset(corpora, names=["cnec", "en", "cnec", "cnec"]).corpus_names,
+                         ["cnec", "en", "cnec_2", "cnec_3"])
+        with self.assertRaisesRegex(ValueError, "Got 2 names for 4 corpora"):
+            self.dataset(corpora, names=["cnec", "en"])
+        with self.assertRaisesRegex(ValueError, "must not contain ':'"):
+            self.dataset(corpora[:1], names=["cnec:2"])
+        tagsets = ["a", "b", ""]
+        with self.assertRaisesRegex(ValueError, "corpora en have none"):
+            self.dataset([make_corpus(make_document(["Mary"], ner=["B-PER"], tagset=tagset)) for tagset in tagsets],
+                         names=["cs", "sk", "en"])
+
     def test_mappings_json(self) -> None:
         dataset = self.dataset([make_corpus(make_document(["Mary"], ner=["B-PER"], tagset=tagset))
                                 for tagset in ["a", "b"]])

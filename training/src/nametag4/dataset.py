@@ -326,6 +326,7 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         *,
         mappings: NameTag4Mappings | None = None,
         tagsets: Sequence[str | None] | None = None,
+        names: Sequence[str] | None = None,
         labels_selectors: str | None = "",
         tokens_selectors: str = "tokens",
         max_length: int = 512,
@@ -340,6 +341,9 @@ class NameTag4Dataset(torch.utils.data.Dataset):
             training data and creates the mappings, adding all its labels.
           tagsets: the tagsets of the individual corpora; `None` (for all corpora or an
             individual one) uses the tagset of the labels view of its documents.
+          names: the names of the individual corpora, used in the logs (e.g., `dev_{name}:span_f1`);
+            `None` numbers the corpora from 1. A repeated name (e.g., of a corpus given several
+            times to upsample it) gets a suffix `_2`, `_3`, etc., see `corpus_names`.
           labels_selectors: the selectors of the gold labels. The default empty selectors
             choose, in every document, the latest labeled tokens layer whose span encoding
             is one of `SPAN_ENCODINGS` (`BIO`, `IOB`, or `NESTED_BIO`), as read from
@@ -358,8 +362,13 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         """
         if tagsets is not None and len(tagsets) != len(corpora):
             raise ValueError(f"Got {len(tagsets)} tagsets for {len(corpora)} corpora")
+        if names is not None and len(names) != len(corpora):
+            raise ValueError(f"Got {len(names)} names for {len(corpora)} corpora")
+        if names is not None and not all(name and ":" not in name for name in names):
+            raise ValueError(f"Corpus names must be non-empty and must not contain ':', got {', '.join(names)}")
 
         self._corpora = list(corpora)
+        self._corpus_names = self._unique_names(names or [str(i) for i in range(1, len(self._corpora) + 1)])
         self._labels_selectors = labels_selectors
         self._tokens_selectors = tokens_selectors
         self._training = mappings is None
@@ -376,7 +385,7 @@ class NameTag4Dataset(torch.utils.data.Dataset):
             if mappings.multitagset and any(":" in tagset for tagset in mappings.tagsets):
                 raise ValueError(f"Tagset names must not contain ':', got {', '.join(mappings.tagsets)}")
         if mappings.multitagset and not all(self._corpus_tagsets):
-            missing = ", ".join(str(i) for i, tagset in enumerate(self._corpus_tagsets) if not tagset)
+            missing = ", ".join(name for name, tagset in zip(self._corpus_names, self._corpus_tagsets) if not tagset)
             raise ValueError(f"The multitagset model needs a tagset for every corpus, but corpora {missing} have none")
         self._mappings = mappings
         self._corpus_tagset_ids = [mappings.tagset_id(tagset) for tagset in self._corpus_tagsets]
@@ -435,6 +444,12 @@ class NameTag4Dataset(torch.utils.data.Dataset):
     def windows(self) -> np.ndarray:
         """The `[N, 4]` array of the items as `(corpus, document, word_start, word_end)`."""
         return self._windows
+
+    @property
+    def corpus_names(self) -> list[str]:
+        """The unique names of the corpora, from the given `names` (with `_2`, `_3`, etc. added
+        to repeated ones), or the numbers of the corpora counted from 1."""
+        return self._corpus_names
 
     @property
     def corpus_sizes(self) -> list[int]:
@@ -710,6 +725,15 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         if isinstance(labels_view, linpipe.LabeledTokenSpansView):
             return labels_view.token_spans_view().tokens_view(), labels_view
         return labels_view.tokens_view(), labels_view
+
+    @staticmethod
+    def _unique_names(names: Sequence[str]) -> list[str]:
+        """Add a suffix `_2`, `_3`, etc. to the repeated names, so that every name is unique."""
+        unique, seen = [], collections.Counter()
+        for name in names:
+            seen[name] += 1
+            unique.append(name if seen[name] == 1 else f"{name}_{seen[name]}")
+        return unique
 
     @staticmethod
     def _default_labels_view(document: linpipe.Document) -> linpipe.LabeledTokensView:
