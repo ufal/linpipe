@@ -28,7 +28,7 @@ class TestLogdir(unittest.TestCase):
     def test_name_with_defaults(self) -> None:
         self.assertEqual(self.name(),
                          "nametag4-2026-12-23_105301-pid4242-"
-                         "plm=xlm-roberta-base,bs=8,e=10,lr=0.0001,d=0.5,s=concatenate")
+                         "plm=xlm-roberta-base,bs=8,e=10,lr=2e-05,d=0.5,s=concatenate")
 
     def test_slurm_job_id_replaces_the_pid(self) -> None:
         self.assertIn("-slurm123456-", self.name(environ={"SLURM_JOB_ID": "123456"}))

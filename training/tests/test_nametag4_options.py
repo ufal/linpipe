@@ -40,7 +40,7 @@ class TestNameTag4Options(unittest.TestCase):
         self.assertEqual(args.train, "a/train.conll,b/train.conll")
         self.assertEqual(args.tagsets, "conll,uner")
         self.assertEqual(args.epochs, 3)
-        self.assertEqual(args.learning_rate, 1e-4)
+        self.assertEqual(args.learning_rate, 2e-5)
         self.assertEqual(args.default_tagset, "conll")
         self.assertIsNone(parse_args(["--default_tagset=None"]).default_tagset)
 

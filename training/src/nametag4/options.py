@@ -97,7 +97,7 @@ def create_parser() -> argparse.ArgumentParser:
                              "every gradient_accumulation_steps steps, using the average value of the gradients since the last update.")
     parser.add_argument("--keep_original_casing", default=False, action="store_true",
                         help="If enabled, turns truecasing off, i.e., keeps original casing in data.")
-    parser.add_argument("--learning_rate", default=1e-4, type=float, help="Learning rate.")
+    parser.add_argument("--learning_rate", default=2e-5, type=float, help="Learning rate.")
     parser.add_argument("--learning_rate_decay", default="cosine", choices=["none", "cosine"], help="Learning rate decay strategy.")
     parser.add_argument("--logdir", default="logs", type=str, help="Logdir name.")
     parser.add_argument("--hf_plm", default="xlm-roberta-base", type=str, help="HF pre-trained model name.")
