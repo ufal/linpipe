@@ -46,3 +46,6 @@ dev = ["flake8"]
 [tool.setuptools]
 packages = ["linpipe.training"]
 package-dir = {"linpipe.training" = "src"}
+
+[tool.setuptools.package-data]
+"linpipe.training" = ["evaluation/metrics/conlleval"]

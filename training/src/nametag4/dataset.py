@@ -572,6 +572,25 @@ class NameTag4Dataset(torch.utils.data.Dataset):
         if next(predictions, None) is not None:
             raise ValueError(f"Got more predictions than the {len(self._windows)} items")
 
+    def gold_span_encodings(self, corpus_index: int) -> set[str | None]:
+        """Return the span encodings of the gold labels of the documents of the given corpus.
+
+        Gold labeled tokens give their span encoding (e.g., `BIO`, `IOB`, or `NESTED_BIO`, as read
+        from a CoNLL-like file, or `NONE`), and gold labeled token spans, which have no span
+        encoding, give `None`. For example, a corpus can be evaluated by `ConllevalSpanF1`,
+        which needs flat entities, when its encodings are a subset of `{"BIO", "IOB"}`.
+
+        Raises:
+          ValueError: if the dataset was created without labels.
+        """
+        if self._labels_selectors is None:
+            raise ValueError("The dataset was created without labels (labels_selectors=None), so it has no gold labels")
+        encodings = set()
+        for document in self._corpora[corpus_index].documents():
+            _, labels_view = self._views(document)
+            encodings.add(labels_view.span_encoding() if isinstance(labels_view, linpipe.LabeledTokensView) else None)
+        return encodings
+
     def prepare_gold_spans(self, *, prefix: str = "gold_", replace: bool = False) -> str:
         """Make the gold labels available as labeled token spans, returning their selectors for `SpanF1`.
 
