@@ -9,6 +9,7 @@
 """Entry point for `python -m linpipe.training.nametag4`."""
 
 import os
+import shutil
 import sys
 
 import linpipe
@@ -16,7 +17,7 @@ import minnt
 import torch
 import transformers
 
-from ..evaluation import Evaluation, SpanF1
+from ..evaluation import ConllevalSpanF1, Evaluation, SpanF1
 from .dataset import CorporaSampler, NameTag4Dataset, NameTag4Mappings, NameTag4TransformedDataset
 from .logdir import create_logdir
 from . import reader
@@ -42,14 +43,24 @@ def corpus_loaders(dataset: NameTag4Dataset, batch_size: int) -> dict[str, torch
 
 
 def predict(model: NameTag4Model, dataset: NameTag4Dataset, split: str, batch_size: int, evaluate: bool) -> None:
-    """Write the predictions of the model into the documents, and optionally evaluate every corpus by SpanF1."""
+    """Write the predictions of the model into the documents, and optionally evaluate every corpus.
+
+    Every corpus is evaluated by SpanF1 and, when its gold labels are flat (BIO or IOB), also by
+    ConllevalSpanF1, which refuses nested entities; the latter needs Perl, without which it is skipped.
+    """
     loader = NameTag4TransformedDataset(dataset).dataloader(batch_size=batch_size)
     dataset.write_predictions(model.predict(loader, data_with_labels=True), prefix=PREDICTIONS_PREFIX)
     if evaluate:
-        evaluation = Evaluation([SpanF1(gold_selectors=dataset.prepare_gold_spans(),
-                                        system_selectors=f"layer_name={PREDICTIONS_PREFIX}entity_types")])
+        selectors = {"gold_selectors": dataset.prepare_gold_spans(),
+                     "system_selectors": f"layer_name={PREDICTIONS_PREFIX}entity_types"}
+        span_f1, conlleval = Evaluation([SpanF1(**selectors)]), Evaluation([ConllevalSpanF1(**selectors)])
+        perl = shutil.which("perl") is not None
+        if not perl:
+            print(f"Warning: Perl not found, so the {split} corpora are not evaluated by conlleval", file=sys.stderr)
         for i, corpus in enumerate(dataset.corpora):
-            values = evaluation.evaluate(corpus, corpus, prefix=f"{split}_{i}:")
+            values = span_f1.evaluate(corpus, corpus, prefix=f"{split}_{i}:")
+            if perl and dataset.gold_span_encodings(i) <= {"BIO", "IOB"}:
+                values |= conlleval.evaluate(corpus, corpus, prefix=f"{split}_{i}:")
             print(f"{split.capitalize()} corpus {i}: {Evaluation.to_string(values)}")
 
 

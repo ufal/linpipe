@@ -9,4 +9,5 @@
 """The available evaluation metrics, each implemented in its own module."""
 
 from .accuracy import Accuracy
+from .conlleval_span_f1 import ConllevalSpanF1
 from .span_f1 import SpanF1

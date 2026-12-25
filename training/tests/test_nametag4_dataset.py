@@ -280,6 +280,20 @@ class TestWritingSpans(unittest.TestCase):
             labeled.prepare_gold_spans()
         self.assertEqual(labeled.prepare_gold_spans(replace=True), "layer_name=gold_entity_types")
 
+    def test_gold_span_encodings(self) -> None:
+        flat = make_corpus(make_document(["Prague"], ner=["B-LOC"]),
+                           make_document(["Prague"], ner=["I-LOC"], ner_encoding="IOB"))
+        spans = make_corpus(make_document(["Prague"], spans=[(0, 1, "LOC")]))
+        with contextlib.redirect_stderr(io.StringIO()):
+            dataset = NameTag4Dataset([flat, self.dataset().corpora[0]], self.tokenizer)
+            spans_dataset = NameTag4Dataset([spans], self.tokenizer, labels_selectors="labeled_token_spans")
+            unlabeled = NameTag4Dataset([flat], self.tokenizer, labels_selectors=None)
+        self.assertEqual(dataset.gold_span_encodings(0), {"BIO", "IOB"})
+        self.assertEqual(dataset.gold_span_encodings(1), {"NESTED_BIO", "BIO"})
+        self.assertEqual(spans_dataset.gold_span_encodings(0), {None})
+        with self.assertRaisesRegex(ValueError, "created without labels"):
+            unlabeled.gold_span_encodings(0)
+
     def test_replace_and_errors(self) -> None:
         dataset = self.dataset()
         predictions = [dataset[i][1] for i in range(len(dataset))]
